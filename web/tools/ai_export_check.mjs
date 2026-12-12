@@ -96,7 +96,7 @@ const rpc = (srv, msg) => new Promise(res => { const want = msg.id; const on = d
   } finally { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
 }
 { const b = buildExport([mk(1), { id: 'broken', own_deaths: [{ start: 5, end: 6 }] }]); check(b.records.length === 1 && b.summary.quality.skipped_unreadable === 1, '(24) 壊れた記録は飛ばして書き出しを続ける', JSON.stringify(b.summary.quality.skipped_unreadable)); }
-// ---- D115: 正解データ（修正済みの試合だけ）→ ai-export/truth → 回帰テストの取り込み。要修正パック（ZIP）と同じ中身になること
+// ---- D116: 正解データ（修正済みの試合だけ）→ ai-export/truth → 回帰テストの取り込み。要修正パック（ZIP）と同じ中身になること
 { const { writeTruths } = createRequire(import.meta.url)('../../desktop/truth_store.js');
   const FX = path.join(HERE, 'fixtures', 'regress', '2026_10_30T15_33_59_806Z_4');
   const sw = JSON.parse(fs.readFileSync(path.join(FX, 'software.json'), 'utf8')), tr = JSON.parse(fs.readFileSync(path.join(FX, 'truth.json'), 'utf8'));

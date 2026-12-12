@@ -56,11 +56,11 @@ export function toRecord(m) {
   };
 }
 
-// D115: 正解データ（回帰テスト用）。要修正パック（ZIP）の software.json と同じ、検出をやり直すのに要る項目だけ。録画のパス・静止画・アイコンは入れない
+// D116: 正解データ（回帰テスト用）。要修正パック（ZIP）の software.json と同じ、検出をやり直すのに要る項目だけ。録画のパス・静止画・アイコンは入れない
 export const TRUTH_SOFTWARE_KEYS = ['id', 'battle', 'cues', 'team_hue', 'result_screen', 'match_type', 'source'];
 const TRUTH_RESULT_FIELDS = ['result', 'mode', 'stage', 'match_type', 'ka', 'deaths', 'specials'];
 /**
- * D115: 「修正済み」で、未確認の検出が 0 の試合だけを、正解データにする（regress_import.mjs が要修正パックから作るものと同じ形）。
+ * D116: 「修正済み」で、未確認の検出が 0 の試合だけを、正解データにする（regress_import.mjs が要修正パックから作るものと同じ形）。
  *  software … 検出をやり直す材料（cues など）。truth.events … 人が確かめた後のデス・キル・スペシャルの時刻（解析時刻、✓ と見逃しの追加）。
  *  truth.result … 人が直した後の結果画面の値（ルール・ステージなど。ステージ・ルール判定の物差し）。条件に合わなければ null
  */
@@ -79,7 +79,7 @@ export function truthOf(m) {
     software, truth: { events, result }
   };
 }
-/** 試合の一覧 → 書き出す物（records と summary、D115 から truths＝正解データも）。他人の試合は records には残すが、集計では除かれる（owner:'other'） */
+/** 試合の一覧 → 書き出す物（records と summary、D116 から truths＝正解データも）。他人の試合は records には残すが、集計では除かれる（owner:'other'） */
 export function buildExport(matches, now = Date.now()) {
   const records = [], truths = []; let skipped = 0;
   for (const m of Array.isArray(matches) ? matches : []) {

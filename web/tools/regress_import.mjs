@@ -1,6 +1,6 @@
 // regress_import.mjs: 正解データを、回帰テスト（動画なし）の fixtures に取り込む
 // 使い方:
-//   node tools/regress_import.mjs --from-export [フォルダ]   … D115: デスクトップ版が自動で書き出す正解データ（ZIP 不要）
+//   node tools/regress_import.mjs --from-export [フォルダ]   … D116: デスクトップ版が自動で書き出す正解データ（ZIP 不要）
 //       フォルダを省くと INKGRAPH_AI_EXPORT_DIR か %APPDATA%/InkGraph/ai-export の中の truth/ を読む（ai-export か truth のどちらを渡してもよい）
 //   node tools/regress_import.mjs <展開したフォルダ>          … 要修正パック（ZIP を展開したもの）。例: node tools/regress_import.mjs D:/splatoonAI/extracted
 //   --dry … 書かずに、何を取り込むかだけ表示する

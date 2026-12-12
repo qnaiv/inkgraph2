@@ -115,7 +115,7 @@ ipcMain.handle('export:write', (_e, payload) => {
     writeAtomic(path.join(dir, 'records.json'), JSON.stringify(records));
     writeAtomic(path.join(dir, 'summary.json'), JSON.stringify(summary, null, 1));
     writeAtomic(path.join(dir, 'config.json'), JSON.stringify({ ffmpeg: ffmpegPath(), app_version: app.getVersion() })); // MCP の get_frames が、同梱の ffmpeg を見つけるため
-    // D115: 修正済みの試合の正解データ（cues と人が確かめた時刻）。要修正パック（ZIP）なしで、MCP と回帰テストが読む
+    // D116: 修正済みの試合の正解データ（cues と人が確かめた時刻）。要修正パック（ZIP）なしで、MCP と回帰テストが読む
     const tr = Array.isArray(truths) ? writeTruths(path.join(dir, 'truth'), truths) : null;
     return { ok: true, dir, at: new Date().toISOString(), count: records.length, truths: tr ? tr.count : null };
   } catch (err) { return { ok: false, reason: String(err && err.message || err) }; }

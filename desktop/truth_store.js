@@ -1,4 +1,4 @@
-// D115: 正解データ（修正済みの試合の、検出をやり直す信号と人が確かめた時刻）を ai-export/truth/ に 1 試合 1 ファイルで書く。
+// D116: 正解データ（修正済みの試合の、検出をやり直す信号と人が確かめた時刻）を ai-export/truth/ に 1 試合 1 ファイルで書く。
 // MCP（mcp/server.mjs の list_truth・get_truth）と、回帰テストの取り込み（web/tools/regress_import.mjs --from-export）がここを読む。
 // 要修正パック（ZIP）を書き出さなくても、正解データが PC の中にそろう。書くのはこのフォルダの中だけ。electron に依存しない（テスト用）
 const fs = require('fs');

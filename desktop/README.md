@@ -34,8 +34,9 @@ Web 版（`../web`）を Electron で包んだものです。解析・保存・�
 | `get_frames` | 指定した秒のコマ（JPEG。最大 8 枚、1 枚 350KB 以内）。`times` は `get_match` のデス/キルと同じ「バトル開始からの秒」。`base:"video"` で録画の先頭からの秒 |
 | `get_analysis` | ルール判定の根拠（`yolo_disagree`・`count_evidence`）、`hud_layout`、カウントの推移、デス/キル（`from`〜`to` で絞る） |
 | `get_corrections` | 人の訂正の「ソフトの読み → 人の値」、✗ にした検出、足した見逃し |
-| `list_truth` | 正解データ（「修正済み」にした試合）の一覧。正しい回数・誤検出と見逃しの数・人が直した結果画面の項目（D115） |
-| `get_truth` | 正解データ 1 試合分。正しいデス・キル・スペシャルの時刻、誤検出・見逃し、直した後のルール・ステージなど（D115） |
+| `get_reference` | スプラトゥーン3 の資料（`docs/knowledge` の md）。`topic`＝stages / weapons / weapon_dict（ブキ辞書） / stage_dict（ステージ辞書） / spec / turning_points / auto_rules / index、`name` を渡すとその名前の行だけ（stage_dict はそのステージのファイル） |
+| `list_truth` | 正解データ（「修正済み」にした試合）の一覧。正しい回数・誤検出と見逃しの数・人が直した結果画面の項目（D116） |
+| `get_truth` | 正解データ 1 試合分。正しいデス・キル・スペシャルの時刻、誤検出・見逃し、直した後のルール・ステージなど（D116） |
 
 - 正解データ: 要修正の試合を「修正済み」にすると（未確認の検出が 0 のとき）、書き出し先の `truth/` に 1 試合 1 ファイルで書かれます（検出をやり直す信号 cues を含む。録画・静止画は含まない）。要修正パック（ZIP）を書き出さなくても、リポジトリで `node web/tools/regress_import.mjs --from-export` を実行すると、回帰テストに取り込めます。
 
