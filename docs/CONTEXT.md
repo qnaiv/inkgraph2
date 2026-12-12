@@ -2,6 +2,8 @@
 
 > **AIエージェントへ**：作業前に必ず [DECISIONS.md](DECISIONS.md) を読むこと。仕様変更・意思決定は**すべて** DECISIONS.md に日付付きで追記すること。作業ログは PROGRESS.md。
 
+> **分析の土台資料**：スプラ3 の仕様・試合を動かす観点・タイムラインからの自動判定のルール案は [knowledge/](knowledge/README.md)。
+
 > **ステージ名・ブキ名**：スプラトゥーン3 のものだけを使う（初代・2 のものを混ぜない）。正しい一覧は [SPLATOON3_REFERENCE.md](SPLATOON3_REFERENCE.md)。名前を足す前にそこで確かめる。
 
 ## 背景・目的
