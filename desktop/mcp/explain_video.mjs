@@ -506,8 +506,8 @@ export async function render(r, pkg, script, opt = {}, log = () => {}) {
     // スロー: きっかけの 2.5 秒前〜1.5 秒後を 0.5 倍（8 秒）。ゲームの音は消す
     const s0 = Math.max(0, trigOf(ps) - 2.5), srcLen = 4, slow = srcLen * 2, DB = Math.max(slow, LEAD + vB.dur + 0.6);
     const evB = [{ s: 0, e: DB, style: 'ChipDark', text: 'スロー', fx: '{\\an9}' },
-      ...(sc.telop ? [{ s: 0.3, e: DB, style: 'Telop', text: sc.telop, pos: [W / 2, 450], fx: '{\\an5}' + POP, layer: 1 }] : []),
-      ...(sc.basis ? [{ s: 0.6, e: DB, style: 'Basis', text: `根拠: ${sc.basis}`, pos: [W / 2, 508], fx: '{\\an5\\fad(200,0)}' }] : []),
+      ...(sc.telop ? [{ s: 0.3, e: DB, style: 'Telop', text: sc.telop, pos: [W / 2, 470], fx: '{\\an2}' + POP, layer: 1 }] : []),
+      ...(sc.basis ? [{ s: 0.6, e: DB, style: 'Basis', text: `根拠: ${sc.basis}`, pos: [W / 2, 484], fx: '{\\an8\\fad(200,0)}' }] : []),
       ...subsOf(vB.parts, sc.take), ...cred(DB)];
     const trB = (trigOf(ps) - s0) * 2;
     if (ps.trigger) evB.push({ s: Math.max(0, trB - 0.4), e: trB + 2.0, style: 'Here', text: 'ここ！', pos: [W / 2, 250], fx: POP, layer: 1 });
