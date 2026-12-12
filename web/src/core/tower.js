@@ -159,25 +159,48 @@ export function towerRow(A, fr, th, t) {
   const band = crop(fr, 330, 122, 950, 190), h = hsv(band); const o = badgeCrop(fr, band, h, th[0]), e = badgeCrop(fr, band, h, th[1]);
   return { t: Math.round(t * 10) / 10, own: o ? readBadge(A, o.c) : null, enemy: e ? readBadge(A, e.c) : null, marker: marker(fr, th) };
 }
-function smoothRemaining(rows, key, win = 7, need = 3) { const v = rows.map(r => r[key]); const out = []; let cur = 100;
-  for (let i = 0; i < v.length; i++) { const w = v.slice(Math.max(0, i - (win >> 1)), i + (win >> 1) + 1).filter(x => x !== null && x >= 0 && x <= 100);
-    if (w.length) { const c = new Map(); w.forEach(x => c.set(x, (c.get(x) || 0) + 1)); let bv = null, bc = 0; for (const [x, n] of c) if (n > bc) { bc = n; bv = x; } if (bc >= need && bv < cur) cur = bv; }
-    out.push(cur); } return out; }
+/**
+ * D123: のこり（減る一方）の推移。前後 3 行（約 ±3 秒）の読みの中央値から tol 以内にそろう読みが need 個以上あるときだけ信じ、
+ * 今の行の読みが中央値に近ければその読み、遠ければ中央値を使って、今までの最小値より小さくなったときだけ更新する。
+ * 旧方式（同じ値が 7 回中 3 回）は、ヤグラが進んでいる間は毎秒値が変わるので、止まっている間しか更新できなかった。
+ * やられて復活を待つ間などで読めない区間（gap 秒より長い）のあとに大きく減っていたら、その区間は前後の値を直線でつなぎ、est（推定）の印を付ける。
+ * 旧方式は読めない間は前の値のまま止め、復活後の 1 点で一気に減らしていた（到着と突破が同じ時刻になる）。
+ */
+export function remainingSeries(rows, key, opts = {}) {
+  const { win = 7, tol = 3, need = 3, gap = 2.5 } = opts, half = win >> 1;
+  const v = rows.map(r => { const x = r[key]; return x !== null && x !== undefined && x >= 0 && x <= 100 ? x : null; });
+  const out = [], est = new Array(rows.length).fill(false); let cur = 100;
+  for (let i = 0; i < v.length; i++) {
+    const w = v.slice(Math.max(0, i - half), i + half + 1).filter(x => x !== null).sort((a, b) => a - b);
+    if (w.length >= need) { const med = w[w.length >> 1];
+      if (w.filter(x => Math.abs(x - med) <= tol).length >= need) { const c = v[i] !== null && Math.abs(v[i] - med) <= tol ? v[i] : med; if (c < cur) cur = c; } }
+    out.push(cur);
+  }
+  // 読めない区間をつなぐ: 読めた行 p と次に読めた行 q の間が gap 秒より長く、q から数行のうちに値が tol より大きく減っていたら、p〜その行を直線で結ぶ
+  let p = -1;
+  for (let q = 0; q < v.length; q++) { if (v[q] === null) continue;
+    if (p >= 0 && rows[q].t - rows[p].t > gap) { const a = out[p]; let r = -1;
+      for (let k = q; k <= Math.min(q + half, v.length - 1); k++) if (out[k] < a - tol) { r = k; break; }
+      if (r > p + 1) { const b = out[r], t0 = rows[p].t, t1 = rows[r].t;
+        for (let k = p + 1; k < r; k++) { out[k] = Math.round(a + (b - a) * (rows[k].t - t0) / (t1 - t0)); est[k] = true; } } }
+    p = q; }
+  return { v: out, est };
+}
 export function series(rows, opts = {}) {
   const { dense = true, win = 3, hold = 3.0 } = opts;
   const grid = rows.filter(r => r.grid === undefined || r.grid);
-  const ro = smoothRemaining(grid, 'own'), re = smoothRemaining(grid, 'enemy');
+  const RO = remainingSeries(grid, 'own'), RE = remainingSeries(grid, 'enemy'), ro = RO.v, re = RE.v, E = i => (RO.est[i] || RE.est[i] ? { est: true } : {});
   if (!dense) { const owners = grid.map(r => r.marker ? r.marker.owner : null);
     return grid.map((r, i) => { const w = owners.slice(Math.max(0, i - win), i + win + 1).filter(Boolean); let o = 'neutral';
       if (w.length) { const c = {}; w.forEach(x => c[x] = (c[x] || 0) + 1); o = Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; }
-      return { t: r.t, count_own: 100 - ro[i], count_enemy: 100 - re[i], diff: re[i] - ro[i], owner: o }; }); }
+      return { t: r.t, count_own: 100 - ro[i], count_enemy: 100 - re[i], diff: re[i] - ro[i], owner: o, ...E(i) }; }); }
   const mk = rows.filter(r => r.marker && r.marker.owner); let prev = 'neutral';
   return grid.map((r, i) => { const w = mk.filter(x => Math.abs(x.t - r.t) <= win + 1e-9); let o = null;
     if (w.length) { const c = {}; w.forEach(x => c[x.marker.owner] = (c[x.marker.owner] || 0) + 1); const mx = Math.max(...Object.values(c));
       let best = null, bd = Infinity; for (const x of w) if (c[x.marker.owner] === mx) { const d = Math.abs(x.t - r.t); if (d < bd) { bd = d; best = x; } } o = best.marker.owner; }
     else if (hold > 0) { let last = null; for (const x of mk) if (x.t <= r.t) last = x; else break; if (last && r.t - last.t <= hold) o = prev; }
     if (!o) o = 'neutral'; prev = o;
-    return { t: r.t, count_own: 100 - ro[i], count_enemy: 100 - re[i], diff: re[i] - ro[i], owner: o }; });
+    return { t: r.t, count_own: 100 - ro[i], count_enemy: 100 - re[i], diff: re[i] - ro[i], owner: o, ...E(i) }; });
 }
 export function at(S, t) { if (!S.length) return null; let b = S[0]; for (const s of S) if (Math.abs(s.t - t) < Math.abs(b.t - t)) b = s; return b; }
 export function phase(s) { if (!s) return null; if (s.owner === 'enemy' || s.diff < 0) return '打開'; if (s.diff > 0 || s.owner === 'own') return '抑え'; return '互角'; }

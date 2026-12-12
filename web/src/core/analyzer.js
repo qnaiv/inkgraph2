@@ -374,8 +374,8 @@ export function tagEvents(m, S) {
   for (const [kind, lst, key] of [['own_death', m.own_deaths, 'start'], ['own_kill', m.own_kills, 'start'], ['special', m.special, 'ready']]) for (const e of lst) {
     const t = e[key], s = T.at(S, t - 0.5); e.phase = T.phase(s); e.count = s ? `${s.count_own}-${s.count_enemy}` : null; e.count_diff = s ? s.diff : null;
     if (kind !== 'special') { const b = W(t - 1.0), a = W(t + 1.5); e.wp_before = +b.toFixed(3); e.wp_after = +a.toFixed(3); e.wp_delta = +(a - b).toFixed(3); ev.push({ kind, t, delta: e.wp_delta, phase: e.phase, count: e.count }); } }
-  m.tower_series = S.map(s => ({ t: s.t, own: s.count_own, enemy: s.count_enemy, owner: s.owner }));
+  m.tower_series = S.map(s => ({ t: s.t, own: s.count_own, enemy: s.count_enemy, owner: s.owner, ...(s.est ? { est: 1 } : {}) })); // D123: est=1 は読めなかった区間を直線でつないだ推定値
   m.top_swings = ev.sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta)).slice(0, 3); return m;
 }
 /** re-tag phase / win probability after manual corrections (uses stored tower_series) */
-export function retag(m) { if (!m.tower_series || !m.tower_series.length) return m; const S = m.tower_series.map(s => ({ t: s.t, count_own: s.own, count_enemy: s.enemy, diff: s.own - s.enemy, owner: s.owner })); return tagEvents(m, S); }
+export function retag(m) { if (!m.tower_series || !m.tower_series.length) return m; const S = m.tower_series.map(s => ({ t: s.t, count_own: s.own, count_enemy: s.enemy, diff: s.own - s.enemy, owner: s.owner, ...(s.est ? { est: true } : {}) })); return tagEvents(m, S); }

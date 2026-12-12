@@ -22,10 +22,10 @@ function diagOf(m) {
   const rs = m.result_screen || {};
   return { hud_layout: m.hud_layout || null, rule_software: rs.mode ?? null, rule_source: rs.mode_source ?? null, mode_guess: rs.mode_guess ?? null, yolo_disagree: rs.yolo_disagree ?? null, match_type_software: m.match_type ?? rs.match_type ?? null, match_type_source: m.match_type_source ?? null, count_evidence: m.count_evidence ?? null, count_check: m.count_check ?? null, confidence: m.confidence ?? rs.confidence ?? null };
 }
-/** カウントの推移（開始からの秒, 自, 相手）。長い試合でも 300 行に収める */
+/** カウントの推移（開始からの秒, 自, 相手[, 1=読めなかった区間をつないだ推定値（D123）]）。長い試合でも 300 行に収める */
 function countSeries(m, b0) {
   const s = m.tower_series || [], step = Math.max(1, Math.ceil(s.length / 300)), out = [];
-  for (let i = 0; i < s.length; i += step) out.push([r1(s[i].t - b0), s[i].own, s[i].enemy]);
+  for (let i = 0; i < s.length; i += step) out.push(s[i].est ? [r1(s[i].t - b0), s[i].own, s[i].enemy, 1] : [r1(s[i].t - b0), s[i].own, s[i].enemy]);
   return out;
 }
 

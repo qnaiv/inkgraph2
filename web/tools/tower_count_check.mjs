@@ -1,0 +1,53 @@
+// tower_count_check.mjs: ヤグラの「のこり」の推移（D123）。ヤグラが進んでいる間も追えること、読めない区間を直線でつなぎ推定の印を付けること、読み違いを捨てること
+import { remainingSeries, series } from '../src/core/tower.js';
+import { tagEvents, retag } from '../src/core/analyzer.js';
+import { toRecord } from '../src/ai_export.js';
+
+let fails = 0; const check = (ok, name, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' - ' + extra : ''}`); if (!ok) fails++; };
+const rowsOf = (own, enemy = own.map(() => null)) => own.map((o, t) => ({ t, own: o, enemy: enemy[t], grid: true }));
+const isMono = a => a.every((x, i) => i === 0 || x <= a[i - 1]);
+
+{ // (1) ヤグラが毎秒 1 ずつ進む。旧方式（同じ値 7 回中 3 回）では止まるまで更新できなかった
+  const own = Array.from({ length: 60 }, (_, t) => t < 10 ? null : Math.max(60, 99 - (t - 10)));
+  const { v, est } = remainingSeries(rowsOf(own), 'own'), bad = [];
+  for (let t = 13; t < 60; t++) if (Math.abs(v[t] - own[t]) > 1) bad.push(`${t}:${v[t]}(正解${own[t]})`);
+  check(bad.length === 0 && isMono(v) && !est.some(Boolean), '(1) 進んでいる間も毎秒追う（ずれ 1 以内、減る一方、推定なし）', bad.join(' ')); }
+
+{ // (2) 海女美の例: 67 秒にカンモン到着・72 秒に突破、81 秒にやられて 89 秒まで読めない。その間に 56→48 まで進んでいた
+  const truth = t => t < 20 ? null : t < 67 ? 99 - Math.floor((t - 20) * 0.75) : t < 72 ? 64 : t < 81 ? 64 - (t - 72) : Math.max(40, 56 - (t - 81));
+  const own = Array.from({ length: 100 }, (_, t) => (t >= 81 && t < 89) ? null : truth(t));
+  const { v, est } = remainingSeries(rowsOf(own), 'own');
+  const plateau = [68, 69, 70, 71].every(t => v[t] === 64), gapEst = [82, 84, 86, 88].every(t => est[t]), jump = Math.max(...v.slice(78, 95).map((x, i, a) => i ? a[i - 1] - x : 0));
+  const near = [82, 85, 88].every(t => Math.abs(v[t] - truth(t)) <= 3);
+  check(plateau, '(2a) カンモンで止まっている 5 秒は同じ値（到着と突破が別の時刻になる）', v.slice(66, 74).join(','));
+  check(gapEst && near && jump <= 3 && isMono(v), '(2b) 読めない 8 秒は前後をつないで推定の印、1 点で一気に減らない', `v=${v.slice(79, 92).join(',')} 最大の一度の減り=${jump}`);
+  check(!est[75] && !est[92], '(2c) 読めている所には推定の印を付けない'); }
+
+{ // (3) 読み違い（1 回だけの 5、2 回続く 9、地図を開いたときの 12）は捨てる
+  const own = Array.from({ length: 40 }, (_, t) => t < 5 ? null : 80);
+  own[10] = 5; own[20] = 9; own[21] = 9; own[30] = 12;
+  const { v } = remainingSeries(rowsOf(own), 'own');
+  check(v.slice(8).every(x => x === 80), '(3) 単発・2 連続の読み違いを捨てる', v.join(',')); }
+
+{ // (4) 短い読み落とし（2 秒）はつながない（推定にしない）。減らないときもつながない
+  const own = Array.from({ length: 30 }, (_, t) => t < 3 ? null : 90 - Math.floor(t / 3)); own[15] = null; own[16] = null;
+  const r = remainingSeries(rowsOf(own), 'own');
+  const flat = Array.from({ length: 30 }, (_, t) => (t >= 10 && t < 20) ? null : 70), r2 = remainingSeries(rowsOf(flat), 'own');
+  check(!r.est.some(Boolean) && !r2.est.some(Boolean), '(4) 短い読み落とし・値が変わらない読み落としは推定にしない'); }
+
+{ // (5) series → tagEvents → retag → toRecord まで推定の印が届く
+  const truth = t => t < 5 ? 100 : Math.max(30, 100 - (t - 5));
+  const own = Array.from({ length: 60 }, (_, t) => (t >= 30 && t < 40) || t < 5 ? null : truth(t));
+  const rows = rowsOf(own, own.map(() => 90));
+  const S = series(rows);
+  check(S.filter(s => s.est).length >= 8 && S.filter(s => s.est).every(s => s.t >= 30 && s.t < 40), '(5a) series の推定は読めない区間だけ', S.filter(s => s.est).map(s => s.t).join(','));
+  const m = { id: 'tw1', battle: [0, 60], own_deaths: [], own_kills: [], special: [], squid_down: {}, alive: [] };
+  tagEvents(m, S);
+  check(m.tower_series.filter(s => s.est === 1).length === S.filter(s => s.est).length, '(5b) tower_series に est: 1 が残る');
+  retag(m);
+  check(m.tower_series.filter(s => s.est === 1).length === S.filter(s => s.est).length, '(5c) 直したあとの付け直し（retag）でも残る');
+  const rec = toRecord({ ...m, created: '2026-12-12T00:00:00Z', match_type: 'bankara_open', result_screen: { result: 'WIN', mode: 'ガチヤグラ', stage: '海女美術大学', own: { ka: 3, deaths: 2, specials: 1 } } });
+  const four = rec.count_series.filter(x => x.length === 4);
+  check(four.length > 0 && four.every(x => x[3] === 1 && x[0] >= 30 && x[0] < 40) && rec.count_series.filter(x => x.length === 3).length > 0, '(5d) AI 用の count_series は推定の行だけ 4 つ目に 1', JSON.stringify(four.slice(0, 3))); }
+
+console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED'); process.exit(fails ? 1 : 0);
