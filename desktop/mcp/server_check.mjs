@@ -47,7 +47,7 @@ try {
 
   const list = await s.call('tools/list');
   const names = (list.result.tools || []).map(t => t.name).sort().join(',');
-  check(names === 'get_analysis,get_corrections,get_frames,get_match,get_summary,get_video,list_matches' && list.result.tools.every(t => t.inputSchema && t.inputSchema.type === 'object' && t.description.length > 20), '(4) tools/list: 7 つ・説明と入力スキーマ付き', names);
+  check(names === 'get_analysis,get_corrections,get_frames,get_match,get_reference,get_summary,get_video,list_matches' && list.result.tools.every(t => t.inputSchema && t.inputSchema.type === 'object' && t.description.length > 20), '(4) tools/list: 8 つ・説明と入力スキーマ付き', names);
 
   const sum = await s.call('tools/call', { name: 'get_summary', arguments: {} });
   const sj = jsonOf(toolText(sum));
@@ -65,6 +65,27 @@ try {
   check(gm.id === 'm2' && gm.deaths.length === 2 && gm.special.lost === 1, '(10) get_match: record 1 件');
   const gm2 = await s.call('tools/call', { name: 'get_match', arguments: { id: 'nope' } });
   check(gm2.result.isError === true, '(11) get_match: 無い id は isError');
+
+  const rf = await s.call('tools/call', { name: 'get_reference', arguments: { topic: 'stages', name: 'チョウザメ造船' } });
+  const rt = toolText(rf);
+  check(!rf.result.isError && rt.includes('チョウザメ造船') && rt.includes('| ステージ') && !rt.includes('ユノハナ大渓谷'), '(R1) get_reference: name を含む行だけを表の頭つきで返す', rt.slice(0, 120));
+  const rw = toolText(await s.call('tools/call', { name: 'get_reference', arguments: { topic: 'weapons', name: 'スプラシューター' } }));
+  check(rw.includes('スプラシューター') && rw.includes('| ブキ'), '(R2) get_reference: ブキの行');
+  const ra = toolText(await s.call('tools/call', { name: 'get_reference', arguments: { topic: 'index' } }));
+  check(ra.includes('stages.md') && ra.includes('weapons.md'), '(R3) get_reference: name なしは全体');
+  const rx = await s.call('tools/call', { name: 'get_reference', arguments: { topic: 'nope' } });
+  check(rx.result.isError === true, '(R4) get_reference: 知らない topic は isError');
+
+  const wd = toolText(await s.call('tools/call', { name: 'get_reference', arguments: { topic: 'weapon_dict', name: 'ノーチラス79' } }));
+  check(wd.includes('| ノーチラス79 |') && wd.includes('| ブキ | 射程') && !wd.includes('ハイドラント') && wd.includes('出典:'), '(R5) get_reference: ブキ辞書はそのブキの行と出典だけ', wd.slice(0, 120));
+  const wc = toolText(await s.call('tools/call', { name: 'get_reference', arguments: { topic: 'weapon_dict', name: 'ストリンガー' } }));
+  check(wc.startsWith('# ストリンガー（8）'), '(R6) get_reference: ブキ辞書は系統名でその系統のファイル全体', wc.slice(0, 40));
+  const wl = toolText(await s.call('tools/call', { name: 'get_reference', arguments: { topic: 'weapon_dict' } }));
+  check((wl.match(/^- weapons\//gm) || []).length === 11, '(R7) get_reference: ブキ辞書の name なしは 11 系統の一覧');
+  const sd = toolText(await s.call('tools/call', { name: 'get_reference', arguments: { topic: 'stage_dict', name: 'チョウザメ造船' } }));
+  check(sd.startsWith('# チョウザメ造船') && sd.includes('## ルールごとの考え方') && !sd.includes('ユノハナ'), '(R8) get_reference: ステージ辞書はそのステージのファイルだけ', sd.slice(0, 60));
+  const sl = toolText(await s.call('tools/call', { name: 'get_reference', arguments: { topic: 'stage_dict' } }));
+  check((sl.match(/^- stages\//gm) || []).length === 25, '(R9) get_reference: ステージ辞書の name なしは 25 ステージの一覧');
 
   const unk = await s.call('resources/list');
   check(unk.error && unk.error.code === -32601, '(12) 未知のメソッドは -32601', JSON.stringify(unk.error));

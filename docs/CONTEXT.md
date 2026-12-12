@@ -2,7 +2,9 @@
 
 > **AIエージェントへ**：作業前に必ず [DECISIONS.md](DECISIONS.md) を読むこと。仕様変更・意思決定は**すべて** DECISIONS.md に日付付きで追記すること。作業ログは PROGRESS.md。
 
-> **ステージ名・ブキ名**：スプラトゥーン3 のものだけを使う（初代・2 のものを混ぜない）。正しい一覧は [SPLATOON3_REFERENCE.md](SPLATOON3_REFERENCE.md)。名前を足す前にそこで確かめる。
+> **分析の土台資料**：スプラ3 の仕様・試合を動かす観点・タイムラインからの自動判定のルール案は [knowledge/](knowledge/README.md)。
+
+> **ステージ名・ブキ名**：スプラトゥーン3 のものだけを使う（初代・2 のものを混ぜない）。正しい一覧は [SPLATOON3_REFERENCE.md](SPLATOON3_REFERENCE.md)、ステージ×ルールの数値は [knowledge/stages.md](knowledge/stages.md)、ブキのサブ・スペシャルは [knowledge/weapons.md](knowledge/weapons.md)。名前を足す・一覧を書く前にそこで確かめ、`node web/tools/check_names.mjs` で全件そろっているかを確かめる（D114）。
 
 ## 背景・目的
 スプラトゥーン3の自分のプレーを振り返るため、録画から自分の成績と試合展開を自動で抽出する。最終的には「抑え／打開、カウント差などの状況の中で、どのデス・キルが勝敗に効いたか」を分析したい。

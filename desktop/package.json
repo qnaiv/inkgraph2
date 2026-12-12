@@ -39,6 +39,11 @@
       {
         "from": "../web/src/ai_summary.js",
         "to": "mcp/ai_summary.js"
+      },
+      {
+        "from": "../docs/knowledge",
+        "to": "mcp/knowledge",
+        "filter": ["**/*.md"]
       }
     ],
     "win": {
