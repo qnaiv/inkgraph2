@@ -11,6 +11,8 @@
 | [weapons/](weapons/) | ブキ辞書。系統ごとに 1 ファイル（11）、全 160 種の射程・塗り・役割・立ち回りの方針と出典 | 解説でブキの特徴に触れるとき。`get_reference` の `weapon_dict` でブキ名ごとに引く |
 | [stages/](stages/) | ステージ辞書。1 ステージ 1 ファイル（25）、地形の特徴・ルールごとの考え方・よく使う場所と出典 | 解説でステージに触れるとき。`get_reference` の `stage_dict` でステージ名ごとに引く |
 | [turning-points.md](turning-points.md) | 試合を動かす行動・局面の観点（勝ちにつながる側・負けにつながる側）。観点 ID と、タイムラインで判定できる度合い | 解説の観点の辞書。Claude に渡すときは該当する行だけ |
+| [self-events.md](self-events.md) | 自分のデス・キル・スペシャルを画面のどこで見分けるか（自動判定が見ている場所と決め方）と、記録と映像の照らし合わせ方 | 解説動画の台本で「自分が落ちた・倒した・スペシャルを使った」を言う前（D122）。`get_reference` の `self_events` |
+| [explain-lessons.md](explain-lessons.md) | 解説動画で実際に起きた見当違いと、その原因・決まり | 台本を書く前に読む（D122）。`get_reference` の `explain_lessons` |
 | [auto-rules.md](auto-rules.md) | タイムラインから「流れが変わった場面」を検知し、観点を付け、定型文で解説を組み立てるルール（案）。出力の形と、Claude に渡すもの | 実装（web/src に検知モジュールを足す）の設計 |
 
 ## 流れ（予定）

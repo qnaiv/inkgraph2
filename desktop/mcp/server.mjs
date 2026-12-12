@@ -83,11 +83,19 @@ function runFfmpeg(args) {
     p.on('close', code => { const buf = Buffer.concat(out); fin(code === 0 && buf.length ? { ok: true, buf } : { ok: false, reason: `コマを取り出せませんでした（位置が録画の長さを超えている／壊れた録画の可能性）${err ? ': ' + err.trim().split('\n').pop() : ''}` }); });
   });
 }
-/** 1 コマ（JPEG）。容量の上限を超えたら、画質→幅の順に下げて撮り直す */
-async function grabFrame(file, pos, width) {
+// D122: 自分のデス・キル・スペシャルの決め手が出る場所（1280×720 での x0, y0, x1, y1。docs/knowledge/self-events.md）
+const ZOOMS = {
+  dpad: { box: [0, 520, 400, 720], what: '左下の十字キーのあたり（自分のデスの「やられた」が出る。裏付け）' },
+  notice: { box: [180, 400, 1100, 720], what: '画面の下半分の中央（自分のキルの「〈名前〉をたおした!」が出る）' },
+  gauge: { box: [1080, 0, 1280, 170], what: '右上のスペシャルゲージ（自分のスペシャル）' },
+  icons: { box: [330, 0, 950, 90], what: '上の人数アイコン（左チームの左端が自分）' }
+};
+const zoomVf = (z, w) => { const [x0, y0, x1, y1] = ZOOMS[z].box; return `crop=iw*${x1 - x0}/1280:ih*${y1 - y0}/720:iw*${x0}/1280:ih*${y0}/720,scale=${w}:-2`; };
+/** 1 コマ（JPEG）。容量の上限を超えたら、画質→幅の順に下げて撮り直す。zoom があればその場所だけを切り出して拡大 */
+async function grabFrame(file, pos, width, zoom = null) {
   let w = width, q = 4, last = null;
   for (let i = 0; i < 4; i++) {
-    const r = await runFfmpeg(['-v', 'error', '-ss', Math.max(0, pos).toFixed(3), '-i', file, '-frames:v', '1', '-vf', `scale='min(${w},iw)':-2`, '-q:v', String(q), '-f', 'image2pipe', '-vcodec', 'mjpeg', '-']);
+    const r = await runFfmpeg(['-v', 'error', '-ss', Math.max(0, pos).toFixed(3), '-i', file, '-frames:v', '1', '-vf', zoom ? zoomVf(zoom, w) : `scale='min(${w},iw)':-2`, '-q:v', String(q), '-f', 'image2pipe', '-vcodec', 'mjpeg', '-']);
     if (!r.ok) return r;
     last = r;
     if (r.buf.length <= FRAME_BYTES) return r;
@@ -111,7 +119,7 @@ function videoState(r) {
 }
 const inRange = (t, from, to) => t >= from && t <= to;
 
-const REF_FILES = { stages: 'stages.md', weapons: 'weapons.md', spec: 'splatoon3-spec.md', turning_points: 'turning-points.md', auto_rules: 'auto-rules.md', index: 'README.md' };
+const REF_FILES = { stages: 'stages.md', weapons: 'weapons.md', spec: 'splatoon3-spec.md', turning_points: 'turning-points.md', auto_rules: 'auto-rules.md', self_events: 'self-events.md', explain_lessons: 'explain-lessons.md', index: 'README.md' };
 function readKnowledge(file) {
   for (const dir of [path.join(HERE, 'knowledge'), path.join(HERE, '..', '..', 'docs', 'knowledge')]) {
     try { return fs.readFileSync(path.join(dir, file), 'utf8'); } catch { /* 次の場所 */ }
@@ -226,7 +234,8 @@ const TOOLS = [
         id: { type: 'string', description: '試合の id' },
         times: { type: 'array', items: { type: 'number' }, minItems: 1, maxItems: MAX_FRAMES, description: '見たい時刻（秒）' },
         base: { type: 'string', enum: ['battle', 'video'], description: '既定 battle＝バトル開始からの秒。video＝録画の先頭からの秒' },
-        width: { type: 'integer', minimum: 160, maximum: 1280, description: '画像の幅。既定 640' }
+        width: { type: 'integer', minimum: 160, maximum: 1280, description: '画像の幅。既定 640' },
+        zoom: { type: 'string', enum: ['dpad', 'notice', 'gauge', 'icons'], description: 'その場所だけを切り出して拡大する（D122）。dpad＝左下の十字キーのあたり、notice＝下半分の中央（キルの通知）、gauge＝右上のスペシャルゲージ、icons＝上の人数アイコン。自分のデス・キル・スペシャルの決め手を確かめるときに使う' }
       },
       required: ['id', 'times'], additionalProperties: false
     }
@@ -247,7 +256,7 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        topic: { type: 'string', enum: ['stages', 'weapons', 'weapon_dict', 'stage_dict', 'spec', 'turning_points', 'auto_rules', 'index'], description: 'stages＝全ステージ×ルール、weapons＝全メインブキとサブ/スペシャル、weapon_dict＝ブキ辞書（name にブキ名か系統名。省くと系統の一覧）、stage_dict＝ステージ辞書（name にステージ名。省くと一覧）、spec＝基本仕様・ルール、turning_points＝流れが変わる観点、auto_rules＝自動判定の決まり、index＝資料の目次' },
+        topic: { type: 'string', enum: ['stages', 'weapons', 'weapon_dict', 'stage_dict', 'spec', 'turning_points', 'auto_rules', 'self_events', 'explain_lessons', 'index'], description: 'stages＝全ステージ×ルール、weapons＝全メインブキとサブ/スペシャル、weapon_dict＝ブキ辞書（name にブキ名か系統名。省くと系統の一覧）、stage_dict＝ステージ辞書（name にステージ名。省くと一覧）、spec＝基本仕様・ルール、turning_points＝流れが変わる観点、auto_rules＝自動判定の決まり、self_events＝自分のデス・キル・スペシャルを画面のどこで見分けるか、explain_lessons＝解説動画で間違えたこと、index＝資料の目次' },
         name: { type: 'string', description: 'ステージ名・ブキ名など。含む行だけを返す（例: チョウザメ造船、スプラシューター）。stage_dict ではそのステージのファイル全体' }
       },
       required: ['topic'], additionalProperties: false
@@ -368,13 +377,15 @@ async function callTool(name, args = {}) {
       const base = args.base === 'video' ? 'video' : 'battle', off = base === 'battle' ? num(st.v.battle_start_pos) : 0;
       if (!Number.isFinite(off)) return fail('この試合は録画の開始位置（t0）が分からないので、バトル開始からの秒では指定できません。base:"video" で録画の先頭からの秒を渡してください');
       const width = Math.max(160, Math.min(1280, Number.isFinite(+args.width) && args.width ? Math.floor(+args.width) : 640));
+      if (args.zoom != null && !ZOOMS[args.zoom]) return fail(`zoom は ${Object.keys(ZOOMS).join(' / ')} のどれかです`);
+      const zoom = args.zoom || null;
       const content = [], errs = [];
       for (const t of times) {
         const pos = t + off;
         if (pos < 0) { errs.push(`${t} 秒: 録画の開始より前です（録画内の位置 ${pos.toFixed(1)} 秒）`); continue; }
-        const g = await grabFrame(st.v.path, pos, width);
+        const g = await grabFrame(st.v.path, pos, width, zoom);
         if (!g.ok) { errs.push(`${t} 秒（録画内 ${pos.toFixed(1)} 秒）: ${g.reason}`); continue; }
-        content.push({ type: 'text', text: `${base === 'battle' ? 'バトル開始から' : '録画の先頭から'} ${t} 秒（録画内 ${pos.toFixed(1)} 秒）` });
+        content.push({ type: 'text', text: `${base === 'battle' ? 'バトル開始から' : '録画の先頭から'} ${t} 秒（録画内 ${pos.toFixed(1)} 秒）${zoom ? `・拡大: ${ZOOMS[zoom].what}` : ''}` });
         content.push({ type: 'image', data: g.buf.toString('base64'), mimeType: 'image/jpeg' });
       }
       if (!content.length) return fail(errs.join('\n'));

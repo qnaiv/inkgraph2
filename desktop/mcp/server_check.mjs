@@ -134,6 +134,8 @@ try {
   check(gf0.result.isError === true && toolText(gf0).includes('録画のある PC'), '(19) get_frames: 録画ファイルが無い PC では「録画のある PC 上でだけ」と返す', toolText(gf0).slice(0, 100));
   const gf1 = await s3.call('tools/call', { name: 'get_frames', arguments: { id: 'v1', times: [] } });
   check(gf1.result.isError === true, '(20) get_frames: times が空はエラー');
+  const gfzx = await s3.call('tools/call', { name: 'get_frames', arguments: { id: 'v1', times: [1], zoom: 'face' } });
+  check(gfzx.result.isError === true, '(21b) get_frames: zoom は決まった場所だけ');
   const gf2 = await s3.call('tools/call', { name: 'get_frames', arguments: { id: 'v1', times: [1, 2, 3, 4, 5, 6, 7, 8, 9] } });
   check(gf2.result.isError === true && toolText(gf2).includes('8 枚'), '(21) get_frames: 9 枚は上限でエラー');
   if (haveVideo) {
@@ -147,6 +149,8 @@ try {
     check(!gfv.result.isError && gfv.result.content[0].text.includes('録画内 1.0 秒'), '(24) get_frames: base:"video" は録画の先頭からの秒');
     const gfe = await s3.call('tools/call', { name: 'get_frames', arguments: { id: 'v1', times: [1, 500] } });
     check(!gfe.result.isError && gfe.result.content.filter(c => c.type === 'image').length === 1 && gfe.result.content.some(c => c.type === 'text' && c.text.includes('取れなかった')), '(25) get_frames: 録画の長さを超えた秒は取れなかったコマとして報告し、取れたコマは返す');
+    const gfz = await s3.call('tools/call', { name: 'get_frames', arguments: { id: 'v1', times: [1], zoom: 'dpad', width: 400 } });
+    check(!gfz.result.isError && gfz.result.content.some(c => c.type === 'image') && gfz.result.content[0].text.includes('拡大'), '(25b) get_frames: zoom でその場所だけを切り出して拡大（D122）', JSON.stringify(gfz.result.content.map(c => c.type === 'text' ? c.text : c.type)));
     const gfn = await s3.call('tools/call', { name: 'get_frames', arguments: { id: 'v1', times: [-5] } });
     check(gfn.result.isError === true && toolText(gfn).includes('開始より前'), '(26) get_frames: 録画の開始より前の秒はエラー');
   } else console.log('SKIP (22)-(26) get_frames の実コマ: ffmpeg が使えないので飛ばす');
@@ -229,6 +233,21 @@ try {
   check(noda.result.isError === true && toolText(noda).includes('のだ'), '(43d) save_explain_script: 語尾の「のだ」は保存しない', toolText(noda));
   const zero = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 敵を倒す'], narration: ['カンモンを0秒で突破されたね。'] }, { id: 's2', seen: ['2分 落ちる'], narration: ['b'] }], summary: {} } } });
   check(zero.result.isError === true && toolText(zero).includes('0秒'), '(43e) save_explain_script: カンモンを 0 秒で突破、のような仕様に合わない言い方は保存しない', toolText(zero));
+  // D122: 自分のデス・キル・スペシャルは、自動判定の記録と映像の決め手を照らし合わせた checks があるときだけ言える
+  check(pk.scenes[1].auto && pk.scenes[1].auto.self_deaths.includes(120) && pk.scenes[0].auto.self_kills.includes(40.2) && pk.auto_totals.record.deaths === 1 && pk.knowledge.self_cues && pk.knowledge.self_cues.self_death.includes('復活') && pk.knowledge.lessons.length >= 3 && pk.script_guide.includes('checks'), '(43f) get_explain_package: 場面ごとの自動判定の記録・結果画面との比べ・見分け方・これまでの間違いを渡す', JSON.stringify({ auto: pk.scenes.map(x => x.auto), tot: pk.auto_totals, les: (pk.knowledge.lessons || []).length }));
+  const sc22 = (s2) => ({ intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 敵を倒す'], narration: ['a'] }, { id: 's2', seen: ['2分 落ちる'], ...s2 }], summary: {} });
+  const noChk = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ narration: ['キミがここで落ちちゃったね。'] }) } });
+  check(noChk.result.isError === true && toolText(noChk).includes('checks'), '(43g) save_explain_script: 自分のデスを言うのに確かめ（checks）が無ければ保存しない', toolText(noChk));
+  const advice = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ narration: ['キミが落ちないように下がろう。'] }) } });
+  check(!advice.result.isError, '(43h) save_explain_script: 「落ちないように」のような助言は自分のデスの話として扱わない', toolText(advice));
+  const wrongRec = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ checks: [{ t: 120, kind: 'self_death', record: false, saw: '2分 下に小さくやられた', cue: '', verdict: '一致' }], narration: ['キミがここで落ちたね。'] }) } });
+  check(wrongRec.result.isError === true && toolText(wrongRec).includes('記録にあります'), '(43i) save_explain_script: checks の record が自動判定の記録と合わなければ保存しない（記録を見ずに書かせない）', toolText(wrongRec));
+  const weak = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ checks: [{ t: 100, kind: 'self_death', record: false, saw: '1分40秒 画面の下に小さくやられた!', cue: '左下のやられた', verdict: '映像で訂正' }], narration: ['キミがここで落ちたね。'] }) } });
+  check(weak.result.isError === true && toolText(weak).includes('決め手'), '(43j) save_explain_script: 記録に無い自分のデスを、決め手（相手つきの「やられた!」・復活までの表示）なしに映像で訂正しない', toolText(weak));
+  const unclear = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ checks: [{ t: 100, kind: 'self_death', record: false, saw: '1分40秒 小さくやられた!。誰かは分からない', cue: '', verdict: '不明' }], narration: ['キミがここで落ちたね。'] }) } });
+  check(unclear.result.isError === true && toolText(unclear).includes('checks'), '(43k) save_explain_script: 判定が「不明」の出来事は台本で言わない', toolText(unclear));
+  const good = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ checks: [{ t: 120, kind: 'self_death', record: true, saw: '2分 相手のブキ名つきのやられた!のあと復活まであと何秒', cue: 'やられた相手の表示', verdict: '一致' }], narration: ['キミがここで落ちたね。'] }) } });
+  check(!good.result.isError && JSON.parse(fs.readFileSync(path.join(dir5, 'explain', 'x1', 'script.json'), 'utf8')).scenes[1].checks[0].verdict === '一致', '(43l) save_explain_script: 記録と決め手が一致した自分のデスは言えて、checks も保存する', toolText(good));
   const script = { intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 自分が敵を倒す'], narration: ['先に敵を倒した。'], telop: '倒したら目標へ' }, { id: 's2', seen: ['2分 自分が落ちる'], narration: ['先に落ちた。'] }], summary: { points: ['先に落ちない'], narration: ['おわり。'] } };
   const ok = jsonOf(toolText(await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script } })));
   check(ok.scenes === 2 && ok.sentences === 4 && fs.existsSync(ok.saved), '(44) save_explain_script: 保存して文の数を返す', JSON.stringify(ok));

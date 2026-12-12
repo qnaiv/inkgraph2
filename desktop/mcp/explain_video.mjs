@@ -102,6 +102,42 @@ export function stageRow(stage, rule, dir = knowledgeDir()) {
   }
   return null;
 }
+/**
+ * D122: 場面ごとの自動判定の記録（自分のデス・キル・スペシャル、自分のアイコンが×だった区間）。
+ * 台本ではこれとコマを照らし合わせて checks に書く。記録を無視も鵜呑みもしない。
+ */
+export const AUTO_PAD = 3;
+const nums = a => (Array.isArray(a) ? a : []).filter(x => Number.isFinite(x));
+export function autoOf(r, clip) {
+  const [a, b] = clip, inC = t => t >= a - AUTO_PAD && t <= b + AUTO_PAD;
+  const l0 = r.downs && Array.isArray(r.downs.L0) ? r.downs.L0 : [];
+  return {
+    self_deaths: nums(r.deaths).filter(inC), self_kills: nums(r.kills).filter(inC), self_specials: nums(r.specials).filter(inC),
+    self_icon_down: l0.filter(iv => Array.isArray(iv) && Number.isFinite(iv[0]) && iv[0] <= b + AUTO_PAD && (Number.isFinite(iv[1]) ? iv[1] : iv[0]) >= a - AUTO_PAD)
+  };
+}
+export function autoTotals(r) {
+  const d = nums(r.deaths).length, dr = Number.isFinite(r.deaths_result) ? r.deaths_result : null;
+  const gap = dr == null ? null : dr - d;
+  return {
+    result_screen: { ka: Number.isFinite(r.ka) ? r.ka : null, deaths: dr },
+    record: { deaths: d, kills: nums(r.kills).length, specials: nums(r.specials).length },
+    note: gap == null ? '結果画面のデス数が読めていない' : gap > 0 ? `結果画面のデスは ${dr}、記録は ${d}。記録に無い自分のデスが ${gap} 回ある` : gap < 0 ? `結果画面のデスは ${dr}、記録は ${d}。記録に余分な自分のデスが ${-gap} 回ある` : '結果画面と記録のデス数は同じ（キルは K+A にアシストが入るので比べられない）'
+  };
+}
+/** D122: 自分のデス・キル・スペシャルを画面のどこで見分けるか（docs/knowledge/self-events.md の要点） */
+export const SELF_CUES = {
+  self_death: '決め手は、相手のブキ名・名前つきで大きく出る「〈ブキ名〉でやられた!」と、そのあとの「復活まであと◯秒」の画面。左下の十字キーのあたりの「やられた」（get_frames zoom:dpad）と自分のアイコンの×は裏付けだけ。画面の下などに小さく出た「やられた!」だけ・人数アイコンの×だけ・近くで誰かが倒れただけでは味方かもしれない（味方のやられで小さな「やられた!」が出た例がある）',
+  self_kill: '決め手は画面の下半分の中央に出る「〈名前〉をたおした!」の通知（zoom:notice）。相手のアイコンに×が付いただけでは味方のキルかもしれない',
+  self_special: '決め手は右上の自分のスペシャルゲージ（zoom:gauge）が満タンから、生きているうちに減ること。画面にスペシャルの演出が映っただけでは味方・敵のかもしれない',
+  how_auto_decides: '自動判定はこれらの印のうち 2 つ以上が一致したものを記録にする（重みは較正前の初期値）。漏れも余分もある',
+  sheet_too_small: 'コマの一覧（1 コマ 384×216）ではこれらの文字は読めない。言い切る前に get_frames の zoom で見る'
+};
+/** D122: これまでの間違い（docs/knowledge/explain-lessons.md の表の行） */
+export function lessonRows(dir = knowledgeDir()) {
+  let md = ''; try { md = fs.readFileSync(path.join(dir, 'explain-lessons.md'), 'utf8'); } catch { return []; }
+  return md.split(/\r?\n/).filter(l => /^\| L\d+ \|/.test(l)).map(l => { const c = cells(l); return cut(`${c[1]} → ${c[3]}`, 220); });
+}
 /** 試合 1 件の素材: 試合の情報と、動画に使う場面（事実・見立て・切り出し範囲）、見立ての根拠になる資料の行。千〜2 千字程度 */
 export async function buildPackage(r) {
   const tp = await loadTP();
@@ -114,10 +150,11 @@ export async function buildPackage(r) {
     format: SCRIPT_FORMAT, id: r.id,
     match: { created: r.created, rule: r.rule, stage: r.stage, result: r.result, battle_sec: r.battle_sec, ka: r.ka, deaths: Array.isArray(r.deaths) ? r.deaths.length : null, fix: r.fix },
     teach_score: all.teach_score, has_downs: all.has_downs, flow: all.flow, overtime: all.overtime,
-    scenes: scenes.map(strip),
+    scenes: scenes.map(strip).map(s => ({ ...s, auto: autoOf(r, s.clip) })),
+    auto_totals: autoTotals(r),
     view_names: Object.fromEntries(ids.filter(v => tp.VIEW_NAMES[v]).map(v => [v, tp.VIEW_NAMES[v]])),
-    knowledge: { views, spec, stage: stageRow(r.stage, r.rule), weapon: 'この記録には自分のブキが入っていない。ブキの話は、コマで確かめて get_reference（weapon_dict）で引いたときだけ' },
-    note: '自動解析（facts・assess・self）は録画を見ずに数字から作った下書きで、ずれることがある。台本は scenes[].sheet のコマの一覧（と必要なら get_frames）で映像を見て書き、映像と食い違うときは映像を正とする。時刻はバトル開始からの秒。views・assess.basis の番号（K04 など）は資料の行を指す内部の印で、動画には出さない。look は録画のコマで確かめる時刻（get_frames）。facts の値だけが事実（seq は攻め合いの中のやられの順と、そのあとの人数。alive は「自チーム（自分を含む）v 相手」）。assess は資料の観点に当てはめた見立て（意見・次に試すこと・根拠の ID）で、knowledge にその観点の行（turning-points.md）・仕様の数値（splatoon3-spec.md）・ステージ辞書のこのルールの行がある。「最初」と言えるのは self_role が trigger_good／trigger_bad のときだけ（4 対 4 で始まった攻め合いの 1 人目）。has_downs=false の書き出しは味方・敵のやられ時刻が無く、自分のデス・キルと death_ctx の人数だけ。検出はずれることがある（reviewed=false は人が確認していない）。自分のキル・デスの記録にも漏れや数秒のずれがあり、記録に無いキルもあるので、誰が倒した・落ちた・その前後関係はコマで決める。「自分がやられた」は、自分の画面がやられた画面に変わった・操作が止まったのを映像で確かめたときだけ言い、見分けられなければ味方のこととして扱う（D121）。カンモンの situation.timing が measured でないときはカウントの読み取りが飛んでいて、止まっていた時間は分からない（0 秒での突破はゲームの仕様上ありえない）。'
+    knowledge: { views, spec, stage: stageRow(r.stage, r.rule), weapon: 'この記録には自分のブキが入っていない。ブキの話は、コマで確かめて get_reference（weapon_dict）で引いたときだけ', self_cues: SELF_CUES, lessons: lessonRows() },
+    note: '自動解析（facts・assess・self）は録画を見ずに数字から作った下書きで、ずれることがある。台本は scenes[].sheet のコマの一覧（と必要なら get_frames）で映像を見て書き、映像と食い違うときは映像を正とする。時刻はバトル開始からの秒。views・assess.basis の番号（K04 など）は資料の行を指す内部の印で、動画には出さない。look は録画のコマで確かめる時刻（get_frames）。facts の値だけが事実（seq は攻め合いの中のやられの順と、そのあとの人数。alive は「自チーム（自分を含む）v 相手」）。assess は資料の観点に当てはめた見立て（意見・次に試すこと・根拠の ID）で、knowledge にその観点の行（turning-points.md）・仕様の数値（splatoon3-spec.md）・ステージ辞書のこのルールの行がある。「最初」と言えるのは self_role が trigger_good／trigger_bad のときだけ（4 対 4 で始まった攻め合いの 1 人目）。has_downs=false の書き出しは味方・敵のやられ時刻が無く、自分のデス・キルと death_ctx の人数だけ。検出はずれることがある（reviewed=false は人が確認していない）。自分のキル・デスの記録にも漏れや数秒のずれがあり、記録に無いキルもあるので、誰が倒した・落ちた・その前後関係はコマで決める。「自分がやられた」は、自分の画面がやられた画面に変わった・操作が止まったのを映像で確かめたときだけ言い、見分けられなければ味方のこととして扱う（D121）。カンモンの situation.timing が measured でないときはカウントの読み取りが飛んでいて、止まっていた時間は分からない（0 秒での突破はゲームの仕様上ありえない）。scenes[].auto はその場面の自動判定の記録（自分のデス・キル・スペシャルの秒、自分のアイコンが×だった区間）、auto_totals は結果画面の数との比べ。自分のデス・キル・スペシャルを台本で言うときは、auto の記録と、knowledge.self_cues の決め手を get_frames の zoom で見た結果を照らし合わせて checks に書く（D122）。knowledge.lessons はこれまでの間違いなので、台本を書く前に読む。'
   };
 }
 /**
@@ -148,8 +185,10 @@ export async function withSheets(r, pkg, opt = {}) {
 /** 台本の決まり（Claude に見せる） */
 export const SCRIPT_GUIDE = [
   'いちばん大事: 台本は映像を見てから書く。素材の facts・assess・self は録画を見ずに数字から作った下書きで、やられの見落とし・人数のずれがある。場面ごとに scenes[].sheet のコマの一覧（4×3、時刻は sheet.times）を必ず見て、誰が落ちたか・自分が生きていたか・どこで何をしていたか・ヤグラやエリアがどうなっていたかを確かめる。細かいところは get_frames で見る。',
-  '映像で確かめたことは、場面ごとに seen（時刻つきの短い文 1〜6 個。例「1分32秒 自分がヤグラ横で敵を1人倒す」）に書く。映像と facts が食い違うときは映像を正として narration・take を書き、食い違いを seen に「下書きでは〜だが、映像では〜」と残す。映像で見ても流れが動いていない場面は skip: true にしてよい（残りが 1 つ以上）。',
-  '台本（script）の形: { "intro": ["文"]（1〜2文）, "scenes": [{ "id": "s1", "seen": ["文"], "narration": ["文"]（1〜3文。何が起きたか）, "take": ["文"]（1〜3文。見立て）, "telop": "20字以内。こうすべきという指摘", "skip": false }], "summary": { "points": ["20字以内"]（1〜3個。こうすべきという指摘）, "narration": ["文"]（1〜2文） } }',
+  '映像で確かめたことは、場面ごとに seen（時刻つきの短い文 1〜6 個。例「1分32秒 自分がヤグラ横で敵を1人倒す」）に書く。映像と facts が食い違うときは、映像ではっきり見えたこと（決め手）だけを正として narration・take を書き、食い違いを seen に「下書きでは〜だが、映像では〜」と残す。見えた気がするだけなら、どちらも言わない（D122）。映像で見ても流れが動いていない場面は skip: true にしてよい（残りが 1 つ以上）。',
+  '台本（script）の形: { "intro": ["文"]（1〜2文）, "scenes": [{ "id": "s1", "seen": ["文"], "checks": [{ "t": 秒, "kind": "self_death | self_kill | self_special", "record": true/false, "saw": "見たものと場所", "cue": "決め手", "verdict": "一致 | 映像で訂正 | 記録のみ | 不明" }], "narration": ["文"]（1〜3文。何が起きたか）, "take": ["文"]（1〜3文。見立て）, "telop": "20字以内。こうすべきという指摘", "skip": false }], "summary": { "points": ["20字以内"]（1〜3個。こうすべきという指摘）, "narration": ["文"]（1〜2文） } }',
+  '書く前に knowledge.lessons（これまでの間違い）を読む。どれも「見えた気がすること」を決め手を確かめずに言い切ったか、記録と映像を照らし合わせなかったのが原因。',
+  '自分（キミ）のデス・キル・スペシャルを intro・narration・take・telop・summary で言うときは、その場面の checks に 1 つずつ書く（D122）。手順: (1) scenes[].auto の記録（self_deaths・self_kills・self_specials の秒）と auto_totals を見る。(2) その秒の前後を get_frames の zoom で見る。knowledge.self_cues の決め手（自分のデス＝相手のブキ名つきの「〈ブキ名〉でやられた!」か「復活まであと◯秒」。自分のキル＝「たおした」の通知 zoom:notice。自分のスペシャル＝右上のゲージ zoom:gauge）が映っているか。(3) record は auto にその秒の記録があるか（前後 3 秒）、saw は見たものと画面の場所、verdict は 一致（記録と決め手が合う）・映像で訂正（記録と違うが決め手がはっきり映っている。cue にその決め手）・記録のみ（記録はあるが映像で決め手が見えない。言ってよいが責める見立てにはしない）・不明（言わない）。記録を無視しない: 記録に無いのに弱い印（アイコンの×・誰かが倒れた）だけで「自分が」と言わない。記録にあるのに映像で見えないだけで消さない。',
   '読み上げはずんだもんの声だが、語尾の「のだ」「なのだ」は使わない。「〜だね」「〜してる」「〜しよう」くらいのくだけた話し言葉で、友だちとリプレイを見ながら話す感じ。視聴者は「キミ」。です・ます調や「振り返ります」「見ていきましょう」のような硬い言い方はしない。intro は前置きなしで、いちばん大きい場面を一言でつかむ。',
   '画面に出る文字は、セリフの字幕と、telop（こうすべきという指摘）と、summary.points だけ。telop・points は「カンモンで乗っている人を先に落とす」のように、次にどうすべきかを短く言い切る（「ここ！」「根拠:」のような見出しや合図は書かない）。根拠は take の中で話す。',
   '1 文は 60 字以内。読み上げるので、記号・英字・カッコを避ける。人数は「2対4」、時刻は「1分40秒」のように言う。「最初に落ちた／倒した」と言ってよいのは、映像で 4 対 4 から 1 人目だと確かめたときだけ。それ以外は「味方が2人落ちて2対4になったところで」のように人数で言う。',
@@ -162,6 +201,37 @@ export const SCRIPT_GUIDE = [
 ].join('\n');
 const clampStr = (s, n) => [...String(s ?? '').replace(/[\r\n]+/g, ' ').trim()].slice(0, n).join('');
 const strList = (a, max, n) => (Array.isArray(a) ? a : []).map(x => clampStr(x, n)).filter(Boolean).slice(0, max);
+// D122: 自分のデス・キル・スペシャルは、自動判定の記録と映像の決め手を照らし合わせた checks があるときだけ言える
+export const CHECK_KINDS = { self_death: '自分のデス', self_kill: '自分のキル', self_special: '自分のスペシャル' };
+const AUTO_KEY = { self_death: 'self_deaths', self_kill: 'self_kills', self_special: 'self_specials' };
+export const VERDICTS = ['一致', '映像で訂正', '記録のみ', '不明'];
+export const DECISIVE_CUES = { self_death: ['やられた相手の表示', '復活までの表示'], self_kill: ['たおした通知'], self_special: ['ゲージ'] };
+const SAY_OK = ['一致', '映像で訂正', '記録のみ'];
+const SUBJ = '(キミ|自分)(が|は|も|って)';
+export const SELF_CLAIM = {
+  self_death: new RegExp(SUBJ + '[^。、！？!?]{0,8}?(落ち|やられ|デス|倒され)(?!な|ず)'),
+  self_kill: new RegExp(SUBJ + '[^。、！？!?]{0,8}?(倒し|キル|落とし|仕留め)(?!たい|な|ず)'),
+  self_special: new RegExp(SUBJ + '[^。、！？!?]{0,10}?(スペシャル|スペ)')
+};
+export const claimsIn = texts => Object.keys(SELF_CLAIM).filter(k => texts.some(t => SELF_CLAIM[k].test(String(t))));
+function normChecks(list, sc) {
+  const id = sc.id, out = [];
+  for (const c of (Array.isArray(list) ? list : []).slice(0, 8)) {
+    if (!c || typeof c !== 'object') throw new Error(`場面 ${id} の checks の形が違います（{ t, kind, record, saw, cue, verdict }）`);
+    const kind = c.kind, t = Number(c.t), verdict = c.verdict, label = CHECK_KINDS[kind];
+    if (!label) throw new Error(`場面 ${id} の checks の kind は ${Object.keys(CHECK_KINDS).join(' / ')} のどれかです`);
+    if (!Number.isFinite(t)) throw new Error(`場面 ${id} の checks に秒（t）がありません`);
+    if (!VERDICTS.includes(verdict)) throw new Error(`場面 ${id} の checks の verdict は ${VERDICTS.join(' / ')} のどれかです`);
+    const saw = clampStr(c.saw, 120), cue = clampStr(c.cue, 30);
+    if (!saw) throw new Error(`場面 ${id} の checks（${t}秒の${label}）に、見たものと画面の場所（saw）を書いてください`);
+    const rec = ((sc.auto && sc.auto[AUTO_KEY[kind]]) || []).some(x => Math.abs(x - t) <= AUTO_PAD);
+    if (typeof c.record !== 'boolean' || c.record !== rec) throw new Error(`場面 ${id} の checks: ${t}秒の${label}は、自動判定の記録に${rec ? 'あります' : 'ありません'}（scenes[].auto を見て record を ${rec} にしてください）`);
+    if ((verdict === '一致' || verdict === '記録のみ') && !rec) throw new Error(`場面 ${id} の checks: ${t}秒の${label}は記録に無いので「${verdict}」にはできません。決め手が映っていれば「映像で訂正」、見えなければ「不明」です`);
+    if (verdict === '映像で訂正' && !DECISIVE_CUES[kind].includes(cue)) throw new Error(`場面 ${id} の checks: ${t}秒の${label}を映像で訂正するには、決め手（cue）が ${DECISIVE_CUES[kind].join(' / ')} のどれかで、get_frames の zoom で見えていることが要ります。見えなければ「不明」にして台本では言わないでください（D122）`);
+    out.push({ t, kind, record: rec, saw, cue, verdict });
+  }
+  return out;
+}
 /** 台本を確かめて整える。合わなければ Error（理由つき） */
 export function normalizeScript(script, pkg, { draft = false } = {}) {
   if (!script || typeof script !== 'object') throw new Error('台本がオブジェクトではありません');
@@ -175,7 +245,12 @@ export function normalizeScript(script, pkg, { draft = false } = {}) {
     if (!seen.length && !draft) throw new Error(`場面 ${id} の seen が空です。コマの一覧（scenes[].sheet）か get_frames で映像を見て、確かめたことを書いてください`);
     const narration = strList(s.narration, 4, 120);
     if (!narration.length) throw new Error(`場面 ${id} の narration が空です`);
-    return { id, seen, narration, take: strList(s.take, 3, 120), telop: clampStr(s.telop, 20) };
+    const take = strList(s.take, 3, 120), telop = clampStr(s.telop, 20);
+    const checks = draft ? [] : normChecks(s.checks, pkg.scenes.find(x => x.id === id));
+    if (!draft) for (const k of claimsIn([...narration, ...take, telop])) {
+      if (!checks.some(c => c.kind === k && SAY_OK.includes(c.verdict))) throw new Error(`場面 ${id} で${CHECK_KINDS[k]}を言っていますが、checks にその確かめ（verdict が ${SAY_OK.join('・')}）がありません。scenes[].auto の記録と、get_frames の zoom で見た決め手を照らし合わせて書いてください（D122）`);
+    }
+    return { id, seen, checks, narration, take, telop };
   }).filter(Boolean);
   if (!scenes.length) throw new Error('全部の場面が skip です。1 つ以上は残してください');
   const extra = got.filter(x => x && !ids.includes(x.id)).map(x => x.id);
@@ -186,6 +261,9 @@ export function normalizeScript(script, pkg, { draft = false } = {}) {
   if (!draft && all.some(noNoda)) throw new Error('語尾の「のだ」は使わない決まりです（D119）。「〜だね」「〜してる」などに直してください');
   // カンモンは乗って数字を減らさないと突破できないので、0 秒での突破はゲームの仕様上ありえない（D120）
   const zeroKanmon = t => /(^|[^0-9０-９])[0０]秒で(突破|割)/.test(String(t)) || /(カンモン|関門)[^。]*一瞬で(突破|割)/.test(String(t));
+  if (!draft) for (const k of claimsIn([...strList(script.intro, 2, 120), ...strList(sm.narration, 2, 120), ...strList(sm.points, 3, 20)])) {
+    if (!scenes.some(x => x.checks.some(c => c.kind === k && SAY_OK.includes(c.verdict)))) throw new Error(`intro か summary で${CHECK_KINDS[k]}を言っていますが、どの場面の checks にもその確かめがありません（D122）`);
+  }
   if ([...all, ...scenes.map(x => x.telop)].some(zeroKanmon)) throw new Error('カンモンを「0秒」「一瞬」で突破する、はゲームの仕様上ありえません（D120）。カウントの読み取りが飛んだ数字なので、秒数は言わずに映像で確かめた内容で書いてください');
   return { format: SCRIPT_FORMAT, id: pkg.id, draft: !!draft, intro: strList(script.intro, 2, 120), scenes, summary: { points: strList(sm.points, 3, 20), narration: strList(sm.narration, 2, 120) } };
 }
