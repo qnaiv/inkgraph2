@@ -38,11 +38,11 @@ Web 版（`../web`）を Electron で包んだものです。解析・保存・�
 | `list_truth` | 正解データ（「修正済み」にした試合）の一覧。正しい回数・誤検出と見逃しの数・人が直した結果画面の項目（D116） |
 | `get_truth` | 正解データ 1 試合分。正しいデス・キル・スペシャルの時刻、誤検出・見逃し、直した後のルール・ステージなど（D116） |
 | `list_explain_candidates` | 解説動画にする試合の候補（録画のある直近 20 試合から、流れが大きく動いた場面の点数が高い順に 5 つ）（D117） |
-| `get_explain_package` | 1 試合分の解説用パッケージ（試合の情報・場面 2〜3 個の事実と定型文・台本の書き方）と、動画を作っている途中か・できたか（D117） |
+| `get_explain_package` | 1 試合分の解説用パッケージ（試合の情報・場面 2〜3 個の事実と見立て・根拠になる資料の行・台本の書き方）と、動画を作っている途中か・できたか（D117・D118） |
 | `save_explain_script` | Claude が書いた台本（題・場面ごとの字幕と読み上げ・まとめ）を `explain/<試合ID>/script.json` に保存（D117） |
 | `make_explain_video` | 台本（無ければ定型文）から、字幕と読み上げつきの mp4 を作り始める。終わりは `get_explain_package` で確かめる（D117） |
 
-- 解説動画（D117）: 場面選びは手元のルール（`web/src/turning_points.js`）で行い、Claude には場面の事実の文字だけを渡して台本だけを書いてもらいます。動画は手元の ffmpeg で作り、録画と同じフォルダの `解説/<録画名>_解説.mp4` に置きます。読み上げは VOICEVOX（起動していれば。ずんだもん）→ Windows の音声合成 → 読み上げなし（字幕だけ）の順に使います。Claude を通さずに試すときは、`node desktop/mcp/explain_video.mjs --pick`（候補の一覧）と `node desktop/mcp/explain_video.mjs --id best`（いちばん点数の高い試合を定型文で動画にする）。
+- 解説動画（D117・D118）: 場面選びと見立て（資料の観点に照らした意見と根拠）は手元のルール（`web/src/turning_points.js`）で行い、Claude には場面の事実・見立てと、根拠になる資料の行だけを渡して台本を書いてもらいます。動画は手元の ffmpeg で作り、録画と同じフォルダの `解説/<録画名>_解説.mp4` に置きます。読み上げはずんだもん（VOICEVOX）です。VOICEVOX が起動していなければ入っているエンジンを起動し、入っていなければ公式サイト（https://voicevox.hiroshiba.jp/）から入れるよう案内します。動画には「VOICEVOX:ずんだもん」のクレジットが出ます。Claude を通さずに試すときは、`node desktop/mcp/explain_video.mjs --pick`（候補の一覧）と `node desktop/mcp/explain_video.mjs --id best`（いちばん点数の高い試合を、見立てから作った台本で動画にする）。
 
 - 正解データ: 要修正の試合を「修正済み」にすると（未確認の検出が 0 のとき）、書き出し先の `truth/` に 1 試合 1 ファイルで書かれます（検出をやり直す信号 cues を含む。録画・静止画は含まない）。要修正パック（ZIP）を書き出さなくても、リポジトリで `node web/tools/regress_import.mjs --from-export` を実行すると、回帰テストに取り込めます。
 

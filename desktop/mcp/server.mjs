@@ -1,6 +1,6 @@
 // InkGraph AI 連携: MCP サーバー（stdio・依存ゼロ）。アプリが書き出した records.json を読み、Claude / Gemini CLI などに試合の要約を渡す。読み取り専用。
 // b22: 録画のあるこの PC 上では、録画のパス・指定した秒のコマ（画像）・検出の根拠・人の訂正（訂正前/後）も返す。コマは同梱の ffmpeg で 1 枚ずつ取り出す（動画全体は渡さない）。
-// D117: 解説動画の流れ（list_explain_candidates・get_explain_package・save_explain_script・make_explain_video）。書くのは ai-export/explain/<試合ID>/ の台本と、録画の隣の「解説」フォルダの mp4 だけ。
+// D117・D118: 解説動画の流れ（list_explain_candidates・get_explain_package・save_explain_script・make_explain_video）。書くのは ai-export/explain/<試合ID>/ の台本と、録画の隣の「解説」フォルダの mp4 だけ。
 // stdout には JSON-RPC だけを書く（ログは stderr）。
 import fs from 'node:fs';
 import os from 'node:os';
@@ -270,7 +270,7 @@ const TOOLS = [
   },
   {
     name: 'get_explain_package',
-    description: '解説動画の素材（試合の情報と、動画に使う場面 2〜3 個: 向き・きっかけ・自分の関わり方・観点 ID・事実 facts・定型文 text・切り出し範囲 clip）と、台本の書き方を返す。数百〜千字。この素材の事実だけで台本を書き、save_explain_script で保存する。場面のコマを見たいときは get_frames に trigger.t と t_end を渡す（全部の場面では見ない）。動画を作り始めた後は、作成の状態（video）も返す。',
+    description: '解説動画の素材（試合の情報と、動画に使う場面 2〜3 個: 向き・きっかけ・自分の関わり方・事実 facts・見立て assess（資料の観点に照らした意見・次に試すこと・根拠）・切り出し範囲 clip・コマで確かめる時刻 look）と、見立ての根拠になる資料の行（knowledge）、台本の書き方を返す。千〜2 千字。この素材で、ずんだもんの口調の台本（起きたこと＋意見と根拠）を書き、save_explain_script で保存する。位置や何をしていたかを言うときは get_frames に look の時刻を渡して確かめる（全部の場面では見ない）。動画を作り始めた後は、作成の状態（video）も返す。',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: '試合の id（list_explain_candidates から）' } }, required: ['id'], additionalProperties: false }
   },
   {
@@ -287,8 +287,8 @@ const TOOLS = [
   },
   {
     name: 'make_explain_video',
-    description: '解説動画（mp4）を、この PC で作り始める。保存した台本があればそれを、無ければ定型文を読み上げる。読み上げは VOICEVOX（起動していれば）→ Windows の音声合成 → 字幕だけ の順。作成は裏で進み（1〜2 分）、すぐ戻る。できたかどうかと出力先は get_explain_package の video で確かめる。出力先は録画と同じフォルダの「解説」フォルダ。',
-    inputSchema: { type: 'object', properties: { id: { type: 'string', description: '試合の id' }, tts: { type: 'string', enum: ['auto', 'voicevox', 'sapi', 'none'], description: '読み上げ。既定 auto' }, speaker: { type: 'integer', minimum: 0, maximum: 200, description: 'VOICEVOX の話者 ID。既定 3（ずんだもん）' } }, required: ['id'], additionalProperties: false }
+    description: '解説動画（mp4）を、この PC で作り始める。保存した台本があればそれを、無ければ見立てから作った台本を読み上げる。読み上げはずんだもん（VOICEVOX）。VOICEVOX が起動していなければ入っているエンジンを起動し、入っていなければ失敗する（video.error に公式サイトの案内が出る）。作成は裏で進み（1〜2 分）、すぐ戻る。できたかどうかと出力先は get_explain_package の video で確かめる。出力先は録画と同じフォルダの「解説」フォルダ。',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: '試合の id' }, tts: { type: 'string', enum: ['voicevox', 'sapi', 'none'], description: '読み上げ。既定 voicevox（ずんだもん）。sapi・none は確かめ用' } }, required: ['id'], additionalProperties: false }
   }
 ];
 
@@ -312,7 +312,7 @@ async function explainTool(name, args) {
     if (pkg.scenes.length < 2) return fail('この試合では流れが変わった場面が 2 つ見つからないので、解説動画にできません');
     let sc; try { sc = ex.normalizeScript(args.script, pkg); } catch (e) { return fail(`台本を保存しませんでした: ${e.message}`); }
     fs.mkdirSync(wd, { recursive: true }); fs.writeFileSync(path.join(wd, 'script.json'), JSON.stringify(sc, null, 1));
-    return text(pretty({ saved: path.join(wd, 'script.json'), scenes: sc.scenes.length, sentences: sc.intro.length + sc.scenes.reduce((a, s) => a + s.narration.length, 0) + sc.summary.narration.length, next: 'make_explain_video で動画にする' }));
+    return text(pretty({ saved: path.join(wd, 'script.json'), scenes: sc.scenes.length, sentences: sc.intro.length + sc.scenes.reduce((a, s) => a + s.narration.length + s.take.length, 0) + sc.summary.narration.length, next: 'make_explain_video で動画にする' }));
   }
   if (name === 'make_explain_video') {
     if (!ex.hasVideo(r)) return fail(videoState(r).reason || 'この試合の録画が見つかりません');
@@ -322,10 +322,9 @@ async function explainTool(name, args) {
     const logf = path.join(wd, 'render.log'), fd = fs.openSync(logf, 'w');
     const a = [path.join(HERE, 'explain_video.mjs'), '--id', r.id, '--export-dir', dir];
     if (args.tts) a.push('--tts', String(args.tts));
-    if (Number.isFinite(+args.speaker) && args.speaker !== undefined) a.push('--speaker', String(Math.floor(+args.speaker)));
     const p = spawn(process.execPath, a, { detached: true, windowsHide: true, stdio: ['ignore', fd, fd], env: process.env });
     p.unref(); fs.closeSync(fd);
-    return text(pretty({ state: 'started', pid: p.pid, script: fs.existsSync(path.join(wd, 'script.json')) ? '保存した台本' : '定型文', log: logf, note: '1〜2 分かかります。できたら get_explain_package の video.state が done になり、video.out に mp4 の場所が出ます。' }));
+    return text(pretty({ state: 'started', pid: p.pid, script: fs.existsSync(path.join(wd, 'script.json')) ? '保存した台本' : '見立てから作った台本', log: logf, note: '1〜2 分かかります。できたら get_explain_package の video.state が done になり、video.out に mp4 の場所が出ます。' }));
   }
   return null;
 }
