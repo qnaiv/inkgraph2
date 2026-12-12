@@ -43,7 +43,7 @@
       {
         "from": "../docs/knowledge",
         "to": "mcp/knowledge",
-        "filter": ["*.md"]
+        "filter": ["**/*.md"]
       }
     ],
     "win": {

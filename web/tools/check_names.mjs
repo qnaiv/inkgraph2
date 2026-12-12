@@ -5,6 +5,8 @@
 //   2) docs/knowledge/weapons.md の表に、REFERENCE の 160 ブキが全部ある（余計なものも無い）
 //   3) web/src/stage_lib.js の STAGES に、25 ステージが全部ある
 //   4) web/src/core/weapons.js の WEAPONS に、160 ブキが全部あり、種類も REFERENCE と同じ
+//   5) ブキ辞書 docs/knowledge/weapons/*.md に、160 ブキが系統どおりに 1 回ずつあり、射程・塗りが決めた値になっている
+//   6) ステージ辞書 docs/knowledge/stages/*.md に、25 ステージが 1 ファイルずつあり、5 ルールの行と出典がある
 //   コードにだけある名前（スプラ2 の名前など）は WARN として出す（観測済みの見本に使われている名前があるため、消すかは人が決める）。
 // 使い方: node web/tools/check_names.mjs   （失敗があると終了コード 1）
 import fs from 'node:fs';
@@ -75,6 +77,47 @@ for (const t of Object.keys(REF_WEAPONS)) {
   const known = new Set(['ヒーローシューター レプリカ', 'オクタシューター レプリカ', 'PETシューター レプリカ'].map(norm));
   const extra = d.extra.filter(n => !known.has(norm(n)));
   if (extra.length) warn(`weapons.js の${t}にだけある名前（スプラ3 のデータに無い。消す前に観測済みの見本で使っていないか確かめる）`, show(extra));
+}
+
+// --- 5) ブキ辞書 ---
+const dictDir = sub => path.join(ROOT, 'docs/knowledge', sub);
+const dictFiles = sub => fs.existsSync(dictDir(sub)) ? fs.readdirSync(dictDir(sub)).filter(f => f.endsWith('.md')).sort() : [];
+{
+  const files = dictFiles('weapons');
+  check(files.length === Object.keys(REF_WEAPONS).length, `ブキ辞書: 系統ごとに 1 ファイル（${Object.keys(REF_WEAPONS).length}）`, `${files.length}`);
+  const seen = {}; const bad = [];
+  for (const f of files) {
+    const md = fs.readFileSync(path.join(dictDir('weapons'), f), 'utf8');
+    const h = md.match(/^# (\S+?)（(\d+)）/m);
+    if (!h || !(h[1] in REF_WEAPONS)) { check(false, `ブキ辞書 ${f}: 見出しが「# 系統名（数）」`, h ? h[1] : 'なし'); continue; }
+    const rows = [...md.matchAll(/^\| ([^|]+?) \| ([^|]+?) \| ([^|]+?) \| ([^|]+?) \| ([^|]+?) \| ([^|]+?) \|$/gm)].filter(r => r[1] !== 'ブキ' && !/^-+$/.test(r[1]));
+    const names = rows.map(r => r[1].trim());
+    const d = diff(REF_WEAPONS[h[1]], names);
+    check(!d.missing.length && !d.extra.length && names.length === REF_WEAPONS[h[1]].length && +h[2] === names.length, `ブキ辞書 ${f}: ${h[1]}の ${REF_WEAPONS[h[1]].length} 種が 1 行ずつある`, `行数 ${names.length} / 足りない: ${show(d.missing)} / 余計: ${show(d.extra)}`);
+    for (const r of rows) {
+      if (!['短', '中', '長', '超長', '未確定'].includes(r[2].trim()) || !['強', '中', '弱', '未確定'].includes(r[3].trim()) || !/\[\d+\]/.test(r[6])) bad.push(`${r[1].trim()}（${r[2].trim()}/${r[3].trim()}）`);
+    }
+    for (const n of names) seen[norm(n)] = (seen[norm(n)] || 0) + 1;
+  }
+  check(!bad.length, 'ブキ辞書: 射程は 短/中/長/超長/未確定、塗りは 強/中/弱/未確定、出典の番号がある', `外れ: ${show(bad)}`);
+  const dup = Object.entries(seen).filter(([, c]) => c > 1).map(([n]) => n);
+  check(!dup.length && REF_ALL.every(n => seen[norm(n)] === 1), 'ブキ辞書: 160 ブキが全部 1 回ずつ', `重複: ${show(dup)}`);
+}
+
+// --- 6) ステージ辞書 ---
+{
+  const files = dictFiles('stages');
+  const got = []; const bad = [];
+  for (const f of files) {
+    const md = fs.readFileSync(path.join(dictDir('stages'), f), 'utf8');
+    const h = md.match(/^# (.+?)（/m);
+    const name = h ? h[1].trim() : `(${f} の見出しなし)`; got.push(name);
+    const rules = ['ナワバリバトル', 'ガチエリア', 'ガチヤグラ', 'ガチホコバトル', 'ガチアサリ'].filter(r => !new RegExp(`^\\| ${r} \\|`, 'm').test(md));
+    if (rules.length || !/## 地形の特徴/.test(md) || !/## よく使う場所/.test(md) || !/## 出典\n[\s\S]*?^- \[1\]/m.test(md)) bad.push(`${f}（${rules.length ? '無いルール: ' + rules.join('・') : '見出しか出典が足りない'}）`);
+  }
+  const d = diff(REF_STAGES, got);
+  check(files.length === 25 && !d.missing.length && !d.extra.length, 'ステージ辞書: 25 ステージが 1 ファイルずつある', `${files.length} ファイル / 足りない: ${show(d.missing)} / 余計: ${show(d.extra)}`);
+  check(!bad.length, 'ステージ辞書: 各ファイルに 地形の特徴・5 ルールの考え方・よく使う場所・出典 がある', show(bad));
 }
 
 console.log(`--- ${fails ? 'FAIL' : 'OK'}: 失敗 ${fails} / 注意 ${warns} ---`);

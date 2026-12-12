@@ -100,6 +100,45 @@ function readKnowledge(file) {
   return null;
 }
 // name を含む表の行だけを、その節の見出しと表の頭（見出し行と区切り行）をつけて返す。
+// 辞書（knowledge/weapons/・knowledge/stages/）のファイル一覧。最初に見つかった knowledge フォルダから読む。
+function listKnowledge(sub) {
+  for (const dir of [path.join(HERE, 'knowledge', sub), path.join(HERE, '..', '..', 'docs', 'knowledge', sub)]) {
+    try { return fs.readdirSync(dir).filter(f => f.endsWith('.md')).sort().map(f => ({ file: `${sub}/${f}`, md: fs.readFileSync(path.join(dir, f), 'utf8') })); } catch { /* 次の場所 */ }
+  }
+  return null;
+}
+const normName = s => String(s).normalize('NFKC').replace(/\s+/g, '');
+const firstLine = md => (md.split(/\r?\n/).find(l => l.startsWith('# ')) || '').slice(2).trim();
+// 返す行が参照している出典 [n] だけを、そのファイルの「## 出典」から抜き出す
+function pickSources(md, rowsText) {
+  const refs = new Set([...rowsText.matchAll(/\[(\d+)\]/g)].map(m => m[1]));
+  const i = md.indexOf('\n## 出典');
+  if (i < 0 || !refs.size) return '';
+  return md.slice(i).split(/\r?\n/).filter(l => { const m = l.match(/^- \[(\d+)\]/); return m && refs.has(m[1]); }).join('\n');
+}
+function weaponDict(q) {
+  const files = listKnowledge('weapons');
+  if (!files) return fail('ブキ辞書（knowledge/weapons/）が見つかりません');
+  if (!q) return text('ブキ辞書（系統ごとに 1 ファイル。name にブキ名か系統名を渡すと、その分だけ返す）:\n' + files.map(f => `- ${f.file}: ${firstLine(f.md)}`).join('\n'));
+  const cls = files.find(f => normName(firstLine(f.md)).startsWith(normName(q + '（')));
+  if (cls) return text(cls.md);
+  const parts = [];
+  for (const f of files) {
+    const rows = pickRows(f.md, q);
+    if (rows) parts.push(`## ${f.file}\n${rows}\n\n出典:\n${pickSources(f.md, rows)}`);
+  }
+  return parts.length ? text(`ブキ辞書のうち「${q}」を含む行:\n\n${parts.join('\n\n')}`) : text(`ブキ辞書に「${q}」を含む行はありません。表記は topic weapons の一覧に合わせてください（資料はスプラトゥーン3だけ）。`);
+}
+function stageDict(q) {
+  const files = listKnowledge('stages');
+  if (!files) return fail('ステージ辞書（knowledge/stages/）が見つかりません');
+  if (!q) return text('ステージ辞書（1 ステージ 1 ファイル。name にステージ名を渡すと、そのファイルだけ返す）:\n' + files.map(f => `- ${f.file}: ${firstLine(f.md)}`).join('\n'));
+  const hit = files.filter(f => normName(firstLine(f.md)).includes(normName(q)));
+  if (hit.length === 1) return text(hit[0].md);
+  if (hit.length > 1) return text(`「${q}」に当たるステージが複数あります。正確な名前で引いてください:\n` + hit.map(f => `- ${firstLine(f.md)}`).join('\n'));
+  return text(`ステージ辞書に「${q}」はありません。表記は topic stages の一覧に合わせてください（資料はスプラトゥーン3だけ）。`);
+}
+
 function pickRows(md, name) {
   const out = []; let heading = '', head = null, lastHeadShown = null;
   const lines = md.split(/\r?\n/);
@@ -185,12 +224,12 @@ const TOOLS = [
   },
   {
     name: 'get_reference',
-    description: 'スプラトゥーン3の資料（docs/knowledge の md）を返す。ステージ名・ブキ名・ステージ別の数値（ヤグラのカンモン、エリアの数など）・ブキのサブ/スペシャル・ルール仕様・流れが変わる観点は、記憶で書かずに必ずここから引く。name を渡すと、その名前を含む表の行だけ（見出しと表の頭つき）を返すのでトークンが少なくて済む。対象はスプラトゥーン3だけ。',
+    description: 'スプラトゥーン3の資料（docs/knowledge の md）を返す。ステージ名・ブキ名・ステージ別の数値（ヤグラのカンモン、エリアの数など）・ブキのサブ/スペシャル・ルール仕様・流れが変わる観点は、記憶で書かずに必ずここから引く。name を渡すと、その名前を含む表の行だけ（見出しと表の頭つき）を返すのでトークンが少なくて済む。ブキの射程・塗り・役割・立ち回りは weapon_dict、ステージの地形・ルールごとの考え方・よく使う場所は stage_dict で、試合に出たブキ・ステージの分だけ name で引く。対象はスプラトゥーン3だけ。',
     inputSchema: {
       type: 'object',
       properties: {
-        topic: { type: 'string', enum: ['stages', 'weapons', 'spec', 'turning_points', 'auto_rules', 'index'], description: 'stages＝全ステージ×ルール、weapons＝全メインブキとサブ/スペシャル、spec＝基本仕様・ルール、turning_points＝流れが変わる観点、auto_rules＝自動判定の決まり、index＝資料の目次' },
-        name: { type: 'string', description: 'ステージ名・ブキ名など。含む行だけを返す（例: チョウザメ造船、スプラシューター）' }
+        topic: { type: 'string', enum: ['stages', 'weapons', 'weapon_dict', 'stage_dict', 'spec', 'turning_points', 'auto_rules', 'index'], description: 'stages＝全ステージ×ルール、weapons＝全メインブキとサブ/スペシャル、weapon_dict＝ブキ辞書（name にブキ名か系統名。省くと系統の一覧）、stage_dict＝ステージ辞書（name にステージ名。省くと一覧）、spec＝基本仕様・ルール、turning_points＝流れが変わる観点、auto_rules＝自動判定の決まり、index＝資料の目次' },
+        name: { type: 'string', description: 'ステージ名・ブキ名など。含む行だけを返す（例: チョウザメ造船、スプラシューター）。stage_dict ではそのステージのファイル全体' }
       },
       required: ['topic'], additionalProperties: false
     }
@@ -259,8 +298,11 @@ async function callTool(name, args = {}) {
       return text(pretty({ count: rows.length, matches: rows, note: 'corrections.fields＝結果画面の項目の訂正（software＝ソフトの読み、human＝人の値）。false_positives＝人が✗にした検出、misses＝人が足した見逃し（時刻はバトル開始からの秒）。' }));
     }
     if (name === 'get_reference') {
+      const q0 = typeof args.name === 'string' ? args.name.trim() : '';
+      if (args.topic === 'weapon_dict') return weaponDict(q0);
+      if (args.topic === 'stage_dict') return stageDict(q0);
       const file = REF_FILES[args.topic];
-      if (!file) return fail(`topic は ${Object.keys(REF_FILES).join(' / ')} のどれかです`);
+      if (!file) return fail(`topic は ${[...Object.keys(REF_FILES), 'weapon_dict', 'stage_dict'].join(' / ')} のどれかです`);
       const md = readKnowledge(file);
       if (md == null) return fail(`資料 ${file} が見つかりません（knowledge フォルダがありません）`);
       const q = typeof args.name === 'string' ? args.name.trim() : '';
