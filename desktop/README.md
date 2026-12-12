@@ -34,6 +34,7 @@ Web 版（`../web`）を Electron で包んだものです。解析・保存・�
 | `get_frames` | 指定した秒のコマ（JPEG。最大 8 枚、1 枚 350KB 以内）。`times` は `get_match` のデス/キルと同じ「バトル開始からの秒」。`base:"video"` で録画の先頭からの秒 |
 | `get_analysis` | ルール判定の根拠（`yolo_disagree`・`count_evidence`）、`hud_layout`、カウントの推移、デス/キル（`from`〜`to` で絞る） |
 | `get_corrections` | 人の訂正の「ソフトの読み → 人の値」、✗ にした検出、足した見逃し |
+| `get_reference` | スプラトゥーン3 の資料（`docs/knowledge` の md）。`topic`＝stages / weapons / spec / turning_points / auto_rules / index、`name` を渡すとその名前の行だけ |
 
 - コマは**録画のある PC 上でだけ**取り出せます（ffmpeg で 1 枚ずつ。動画全体は渡しません）。録画が無い・移動した場合は、その理由が返ります。
 - ffmpeg は、同梱のものを自動で見つけます（アプリが書き出し先の `config.json` に場所を書きます）。見つからない場合は、環境変数 `INKGRAPH_FFMPEG` に ffmpeg.exe のパスを設定します。

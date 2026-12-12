@@ -92,6 +92,34 @@ function videoState(r) {
 }
 const inRange = (t, from, to) => t >= from && t <= to;
 
+const REF_FILES = { stages: 'stages.md', weapons: 'weapons.md', spec: 'splatoon3-spec.md', turning_points: 'turning-points.md', auto_rules: 'auto-rules.md', index: 'README.md' };
+function readKnowledge(file) {
+  for (const dir of [path.join(HERE, 'knowledge'), path.join(HERE, '..', '..', 'docs', 'knowledge')]) {
+    try { return fs.readFileSync(path.join(dir, file), 'utf8'); } catch { /* 次の場所 */ }
+  }
+  return null;
+}
+// name を含む表の行だけを、その節の見出しと表の頭（見出し行と区切り行）をつけて返す。
+function pickRows(md, name) {
+  const out = []; let heading = '', head = null, lastHeadShown = null;
+  const lines = md.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (/^#{1,4} /.test(l)) { heading = l; head = null; continue; }
+    if (l.startsWith('|')) {
+      if (!head && lines[i + 1] && /^\|\s*:?-{2,}/.test(lines[i + 1])) { head = [l, lines[i + 1]]; i++; continue; }
+      if (head && l.includes(name)) {
+        const key = heading + '\n' + head[0];
+        if (lastHeadShown !== key) { out.push('', heading, head[0], head[1]); lastHeadShown = key; }
+        out.push(l);
+      }
+      continue;
+    }
+    head = null;
+  }
+  return out.join('\n').trim();
+}
+
 const NOTE = '注意: enough が false の窓（試合数が少ない）は、助言の根拠にしない。quality（除外した試合・要修正のまま・注意書き）と、各値の lo/hi（95% 信頼区間）を必ず踏まえ、断言せず「傾向」として話すこと。';
 
 const TOOLS = [
@@ -154,6 +182,18 @@ const TOOLS = [
     name: 'get_corrections',
     description: '人が訂正した試合の「ソフトの読み（訂正前）→ 人の値（訂正後）」を返す（ルール・マッチタイプ・ステージ・勝敗・K+A・デス・カウント）と、誤検出（✗）・見逃し（追加）の時刻。検出を直す材料。id を省くと、訂正のある試合・要修正の試合を新しい順に返す。',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: '省略すると訂正のある試合の一覧' }, limit: { type: 'integer', minimum: 1, maximum: 50, description: '既定 20' } }, additionalProperties: false }
+  },
+  {
+    name: 'get_reference',
+    description: 'スプラトゥーン3の資料（docs/knowledge の md）を返す。ステージ名・ブキ名・ステージ別の数値（ヤグラのカンモン、エリアの数など）・ブキのサブ/スペシャル・ルール仕様・流れが変わる観点は、記憶で書かずに必ずここから引く。name を渡すと、その名前を含む表の行だけ（見出しと表の頭つき）を返すのでトークンが少なくて済む。対象はスプラトゥーン3だけ。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        topic: { type: 'string', enum: ['stages', 'weapons', 'spec', 'turning_points', 'auto_rules', 'index'], description: 'stages＝全ステージ×ルール、weapons＝全メインブキとサブ/スペシャル、spec＝基本仕様・ルール、turning_points＝流れが変わる観点、auto_rules＝自動判定の決まり、index＝資料の目次' },
+        name: { type: 'string', description: 'ステージ名・ブキ名など。含む行だけを返す（例: チョウザメ造船、スプラシューター）' }
+      },
+      required: ['topic'], additionalProperties: false
+    }
   }
 ];
 
@@ -216,6 +256,16 @@ async function callTool(name, args = {}) {
       const has = r => r.fix !== 'none' || (r.corrections && (r.corrections.fields.length || r.corrections.false_positives.length || r.corrections.misses.length));
       const rows = recs.filter(has).sort((a, b) => ms(b) - ms(a)).slice(0, lim).map(row);
       return text(pretty({ count: rows.length, matches: rows, note: 'corrections.fields＝結果画面の項目の訂正（software＝ソフトの読み、human＝人の値）。false_positives＝人が✗にした検出、misses＝人が足した見逃し（時刻はバトル開始からの秒）。' }));
+    }
+    if (name === 'get_reference') {
+      const file = REF_FILES[args.topic];
+      if (!file) return fail(`topic は ${Object.keys(REF_FILES).join(' / ')} のどれかです`);
+      const md = readKnowledge(file);
+      if (md == null) return fail(`資料 ${file} が見つかりません（knowledge フォルダがありません）`);
+      const q = typeof args.name === 'string' ? args.name.trim() : '';
+      if (!q) return text(md);
+      const rows = pickRows(md, q);
+      return rows ? text(`${file} のうち「${q}」を含む行:\n${rows}`) : text(`${file} の表に「${q}」を含む行はありません。表記ゆれなら topic だけで全体を見てください（資料はスプラトゥーン3だけ）。`);
     }
     return null;
   } catch (e) {

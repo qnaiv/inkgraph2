@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "validate": "node tools/validate.mjs",
+    "check:names": "node tools/check_names.mjs",
     "shots": "node tools/screenshots.mjs",
     "prebuild": "node tools/copy_yolo_assets.mjs",
     "predev": "node tools/copy_yolo_assets.mjs"

@@ -1200,3 +1200,12 @@
 - 方針: 「先に落ちたのは誰か（交戦の最初のやられ）」→「その人数差がカウントに変わったか」の 2 段で流れの変化を見る。解説は観察と問いにとどめ、位置・塗りなど取れていない情報で原因を断定しない。
 - 未実装: 検知モジュール（web/src）・record への `turning_points` と `squid_down` の追加・MCP のツール・確認モードでの場面の ✓／✗。しきい値はすべて案。
 - 未確認（spec に一覧）: やられたときのスペシャル減少の基本値、エリアの確保の塗り割合、ヤグラのカンモンの停止時間、アサリの 0-0 延長の長さなど。
+
+## D114 (2026-12-12) ステージ・ブキを専用の資料にし、コードとの網羅をテストで確かめる
+- 背景: ヤグラのカンモンの表が 14 ステージしかないなど、ステージやブキの一部だけで資料や一覧を作ってしまうことが何度かあった。
+- 追加: `docs/knowledge/stages.md`（全 25 ステージ × エリア・ヤグラ・ホコ・アサリ。分からない値は「未確認」で残す）、`docs/knowledge/weapons.md`（全メインブキ 160 種とサブ・スペシャル、サブ 14・スペシャル 19 の一覧）。spec のヤグラの表は stages.md §3 に移した。
+- テスト: `web/tools/check_names.mjs`（`npm run check:names`）。REFERENCE・stages.md の各表・weapons.md・`stage_lib.js`・`core/weapons.js` を突き合わせ、足りない名前があれば失敗する。CI `.github/workflows/names-check.yml`。
+- コード: `core/weapons.js` に Ver.10.0.0 の 27 種を足した（check_names で見つかった不足）。スプラトゥーン2 の名前（N-ZAP83 など 5 種）は残したまま、注意として出す（消すかは未決定）。
+- MCP: `get_reference`（`topic` と `name`。name を含む表の行だけを返す）。インストール版は `docs/knowledge` を `mcp/knowledge` に同梱する（`desktop/package.json` の extraResources）。`server_check.mjs` に (R1)〜(R4) を足した。
+- Claude 向けの決まり: リポジトリ直下の `CLAUDE.md`（記憶で一覧を書かない・全件を並べる・check_names を通す・分析は get_reference）。
+- 未確認: バイガイ亭の大半とネギトロ炭鉱のヤグラ、いくつかのステージのカンモンの突破時の値、ホコのカウントの多く（stages.md の末尾に一覧）。インストール版で get_reference が資料を読めること（開発時の場所でだけ確認）。
