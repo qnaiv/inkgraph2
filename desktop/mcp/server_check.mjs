@@ -249,6 +249,8 @@ try {
   check(unclear.result.isError === true && toolText(unclear).includes('checks'), '(43k) save_explain_script: 判定が「不明」の出来事は台本で言わない', toolText(unclear));
   const good = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ checks: [{ t: 120, kind: 'self_death', record: true, saw: '2分 相手のブキ名つきのやられた!のあと復活まであと何秒', cue: 'やられた相手の表示', verdict: '一致' }], narration: ['キミがここで落ちたね。'] }) } });
   check(!good.result.isError && JSON.parse(fs.readFileSync(path.join(dir5, 'explain', 'x1', 'script.json'), 'utf8')).scenes[1].checks[0].verdict === '一致', '(43l) save_explain_script: 記録と決め手が一致した自分のデスは言えて、checks も保存する', toolText(good));
+  const weakOk = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ checks: [{ t: 120, kind: 'self_death', record: true, saw: '2分 視点が切り替わってやられた!', cue: 'やられた!の表示', verdict: '一致' }], narration: ['キミがここで落ちたね。'] }) } });
+  check(weakOk.result.isError === true && toolText(weakOk).includes('記録のみ'), '(43n) save_explain_script: 決め手（cue）が決まったもので無ければ「一致」にしない (D124)', toolText(weakOk));
   const script = { intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 自分が敵を倒す'], narration: ['先に敵を倒した。'], telop: '倒したら目標へ' }, { id: 's2', seen: ['2分 自分が落ちる'], narration: ['先に落ちた。'] }], summary: { points: ['先に落ちない'], narration: ['おわり。'] } };
   const ok = jsonOf(toolText(await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script } })));
   check(ok.scenes === 2 && ok.sentences === 4 && fs.existsSync(ok.saved), '(44) save_explain_script: 保存して文の数を返す', JSON.stringify(ok));
