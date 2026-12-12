@@ -227,6 +227,8 @@ try {
   check(unseen.result.isError === true && toolText(unseen).includes('seen'), '(43c) save_explain_script: 映像で確かめたこと（seen）が無い台本は保存しない', toolText(unseen));
   const noda = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { intro: ['見るのだ。'], scenes: [{ id: 's1', seen: ['40秒 敵を倒す'], narration: ['a'] }, { id: 's2', seen: ['2分 落ちる'], narration: ['b'] }], summary: {} } } });
   check(noda.result.isError === true && toolText(noda).includes('のだ'), '(43d) save_explain_script: 語尾の「のだ」は保存しない', toolText(noda));
+  const zero = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 敵を倒す'], narration: ['カンモンを0秒で突破されたね。'] }, { id: 's2', seen: ['2分 落ちる'], narration: ['b'] }], summary: {} } } });
+  check(zero.result.isError === true && toolText(zero).includes('0秒'), '(43e) save_explain_script: カンモンを 0 秒で突破、のような仕様に合わない言い方は保存しない', toolText(zero));
   const script = { intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 自分が敵を倒す'], narration: ['先に敵を倒した。'], telop: '倒したら目標へ' }, { id: 's2', seen: ['2分 自分が落ちる'], narration: ['先に落ちた。'] }], summary: { points: ['先に落ちない'], narration: ['おわり。'] } };
   const ok = jsonOf(toolText(await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script } })));
   check(ok.scenes === 2 && ok.sentences === 4 && fs.existsSync(ok.saved), '(44) save_explain_script: 保存して文の数を返す', JSON.stringify(ok));

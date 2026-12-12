@@ -73,6 +73,13 @@ const A = base({ deaths: [150], kills: [40.2], specials: [38], death_ctx: [{ t: 
   const s = turningPoints(K, { kanmon: [[91, 81], [40, 28]] }).scenes.find(x => x.facts.situation && x.facts.situation.kind === 'kanmon');
   check(s && s.dir === 'bad' && s.assess.key === 'kanmon_lost' && s.facts.situation.n === 1 && s.facts.situation.reach_t === 59 && s.facts.situation.break_t === 75 && s.facts.situation.me.deaths[0] === 65 && s.views.includes('Y06'), '(22) カンモン: 相手に突破された・その間の自分のデス', JSON.stringify(s && [s.assess, s.facts.situation, s.views]));
   check(!turningPoints(K).scenes.some(x => x.facts.situation && x.facts.situation.kind === 'kanmon'), '(23) カンモンの値を渡さなければ、カンモンの場面は作らない'); }
+// 22b. カウントの読み取りが飛んで、カンモンの中の値が 1 つも無い（到達と突破が同じ読み取り）: 秒数を出さない・前後関係を決めない（D120）
+{ const ys = []; for (let t = 0; t <= 250; t += 1) { if (t > 60 && t < 80) continue; const o = t <= 60 ? Math.min(8, Math.round(t / 7)) : Math.min(40, 20 + (t - 80)); ys.push([t, o, 0]); }
+  const J = base({ rule: 'ガチヤグラ', stage: 'ナンプラー遺跡', deaths: [76], kills: [70, 72], count_series: ys });
+  const s = turningPoints(J, { kanmon: [[91, 81], [40, 28]] }).scenes.find(x => x.facts.situation && x.facts.situation.kind === 'kanmon');
+  const si = s && s.facts.situation;
+  check(si && si.side === 'own' && si.timing === 'unknown' && si.sec === null && si.reach_t === null && si.break_between[0] === 60 && si.break_between[1] === 80 && si.me.kills.length === 2 && si.me.deaths[0] === 76, '(22b) 読み取りが飛んだカンモン: 秒数なし・突破は 1:00〜1:20 の間・前後のキル・デスを渡す', JSON.stringify(si));
+  check(s && !/\d+ ?秒で突破/.test(s.assess.opinion) && !s.assess.opinion.includes('その間') && s.assess.opinion.includes('録画で確かめて'), '(22c) 読み取りが飛んだカンモンの見立ては、秒数も「その間に」も言わない', s && s.assess.opinion); }
 { const all = [A, base({ rule: 'ガチエリア', count_series: series(250, null, [20, 60, 1.67]), downs: D({ R0: [[120, 128.5]], R1: [[122, 130.5]] }) })].flatMap(r => turningPoints(r).scenes);
   check(all.every(s => !/\b[KNZYHA]\d\d\b/.test(s.text.join(''))), '(24) 文には観点の番号を出さない（番号は views・assess.basis だけ）', JSON.stringify(all.map(s => s.text[0]))); }
 

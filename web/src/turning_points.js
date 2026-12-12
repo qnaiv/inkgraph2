@@ -204,6 +204,7 @@ function assessOf({ dir, rule, self_role, selfInfo, prior_death, facts, trade, w
  *   last_alive 自分以外の味方が全員落ちた（downs が要る）
  *   big_adv    2 人差以上の人数有利ができた（downs が要る）。そのあと CONV_SEC 秒でカウントにつながったか
  */
+const KANMON_MIN_SEC = 2, KANMON_GAP = 3, KANMON_AROUND = 8;
 function situationsOf(r, opt, { rule, series, deaths, kills }) {
   const out = [];
   const selfDown = t => r.downs ? (r.downs.L0 || []).some(iv => iv[0] <= t && t <= Math.max(iv[1] ?? iv[0], iv[0] + DOWN_MIN)) : deaths.some(d => d <= t && t < d + RESPAWN);
@@ -219,7 +220,18 @@ function situationsOf(r, opt, { rule, series, deaths, kills }) {
         const ri = series.findIndex(x => x[col] >= reachP), bi = series.findIndex(x => x[col] >= breakP);
         if (ri < 0 || bi < 0 || bi < ri) continue;
         const ta = series[ri][0], tb = series[bi][0];
-        out.push({ sw: 'S5', t: ta, te: tb, dir: side === 'own' ? 'good' : 'bad', sit: { kind: 'kanmon', side, n: i + 1, reach_t: r1(ta), break_t: r1(tb), sec: r1(tb - ta), focus: r1(ta), me: meIn(ta, tb) } });
+        // カンモンは乗ってカンモンの数字を減らさないと突破できないので、0 秒や一瞬はありえない。
+        // カンモンの中の値を 1 回も読めていない（読み取りが飛んだ）・短すぎる・前後の読み取りの間が空いているときは、時刻を出さない（D120）
+        const prevR = ri > 0 ? series[ri - 1][0] : null, prevB = bi > 0 ? series[bi - 1][0] : null;
+        const gapOk = (p, t) => p != null && t - p <= KANMON_GAP;
+        const measured = bi > ri && tb - ta >= KANMON_MIN_SEC && gapOk(prevR, ta) && gapOk(prevB, tb);
+        if (measured) {
+          out.push({ sw: 'S5', t: ta, te: tb, dir: side === 'own' ? 'good' : 'bad', sit: { kind: 'kanmon', side, n: i + 1, timing: 'measured', reach_t: r1(ta), break_t: r1(tb), sec: r1(tb - ta), focus: r1(ta), me: meIn(ta, tb) } });
+        } else {
+          // 突破は「この読み取りまでのどこか」としか言えない。自分のキル・デスは前後を広めに渡し、突破の前か後かは録画で確かめる
+          const after = prevB != null ? prevB : tb, a0 = Math.max(0, Math.min(after, ta) - KANMON_AROUND);
+          out.push({ sw: 'S5', t: a0, te: tb, dir: side === 'own' ? 'good' : 'bad', sit: { kind: 'kanmon', side, n: i + 1, timing: 'unknown', reach_t: null, break_t: null, break_between: [r1(after), r1(tb)], sec: null, focus: r1(a0), me: meIn(a0, tb + KANMON_AROUND) } });
+        }
       }
     });
   }
@@ -269,8 +281,15 @@ function sitAssess(sit, dir) {
     return A('last_alive_down', ['K14'], `味方が全員落ちて、あなた 1 人が残りました。そのあと ${mss(sit.died_at)} に落ちて全滅しています。1 人で残ったときは、倒しに行くより、下がるか隠れて味方の復帰を待つ方が、全滅で押し込まれずに済みます。どこにいたかは録画で確かめる価値があります。`, '1 人残ったら、撃ち合わずに下がって味方を待つ', ['K14', 'K03', 'K04']);
   }
   if (sit.kind === 'kanmon') {
+    if (sit.timing !== 'measured') {
+      // 時刻が分からないときは秒数も「その間に」も言わない。記録のキル・デスは並べるだけで、突破の前か後かは録画で確かめる
+      const rec = [...me.kills.map(t => `${mss(t)} にキル`), ...me.deaths.map(t => `${mss(t)} にデス`)].join('、');
+      const tail = `${rec ? `前後の記録では、あなたは ${rec}（記録には漏れやずれがあります）。` : ''}突破の前か後か、どこで何をしていたかは録画で確かめてください。`;
+      if (sit.side === 'enemy') return A('kanmon_lost', ['Y06'], `相手のヤグラがカンモン ${sit.n} を突破しました（${mss(sit.break_between[0])}〜${mss(sit.break_between[1])} の間。カウントの読み取りが飛んでいて、止まっていた時間は分かりません）。${tail}`, 'カンモンで止まったヤグラは、乗っている人を最優先で落とす', ['Y06', 'Y04']);
+      return A('kanmon_break', ['Y02'], `カンモン ${sit.n} を突破しています（${mss(sit.break_between[0])}〜${mss(sit.break_between[1])} の間。止まっていた時間は分かりません）。突破したカンモンではもう止まらないので、大きな前進です。${tail}`, 'カンモンでは複数人で乗って押し切る', ['Y02']);
+    }
     if (sit.side === 'enemy') return A('kanmon_lost', ['Y06'], `相手のヤグラがカンモン ${sit.n} に着いてから ${Math.round(sit.sec)} 秒で突破されました。カンモンで止まっている間が、乗っている人を落として止めるいちばんの機会です。${meLine(me, 'その間に')}`, 'カンモンで止まったヤグラは、乗っている人を最優先で落とす', ['Y06', 'Y04']);
-    return A('kanmon_break', ['Y02'], `カンモン ${sit.n} に着いてから ${Math.round(sit.sec)} 秒で突破しています。突破したカンモンではもう止まらないので、大きな前進です。${me.deaths.length ? `あなたはその間の ${mss(me.deaths[0])} に落ちています。` : me.kills.length ? `あなたはその間に ${me.kills.length} 人倒しています。` : ''}`, 'カンモンでは複数人で乗って押し切る', ['Y02']);
+    return A('kanmon_break', ['Y02'], `カンモン ${sit.n} に着いてから ${Math.round(sit.sec)} 秒で突破しています。突破したカンモンではもう止まらないので、大きな前進です。${me.kills.length ? `あなたはその間に ${me.kills.length} 人倒しています（記録の数。漏れがあります）。` : ''}${me.deaths.length ? `記録では ${mss(me.deaths[0])} にデスがあります。突破の前か後か、そのとき何をしていたかは録画で確かめてください。` : ''}`, 'カンモンでは複数人で乗って押し切る', ['Y02']);
   }
   return null;
 }
@@ -406,7 +425,7 @@ export function turningPoints(r, opt = {}) {
     for (const v of [assess.views[0], rv && VIEW_TEXT[rv][good ? 0 : 1] ? rv : common]) if (v && !views.includes(v)) views.push(v);
     const focus = sit ? sit.focus : trigger ? trigger.t : r1(g.t);
     // look: 録画のコマで確かめる時刻（位置・何をしていたか）。get_frames に渡す
-    const look = sit ? [sit.focus, r1(sit.focus + (sit.kind === 'kanmon' ? Math.min(sit.sec, 8) : 3))] : [focus];
+    const look = sit ? (sit.kind === 'kanmon' && sit.timing !== 'measured' ? [sit.focus, ...sit.break_between] : [sit.focus, r1(sit.focus + (sit.kind === 'kanmon' ? Math.min(sit.sec, 8) : 3))]) : [focus];
     const sc = { id: '', dir, t: r1(g.t), t_end: r1(g.te), swings, trigger, focus, look, self_role, prior_death, self: selfInfo, views, facts, assess, score, conf, reviewed: r.fix === 'done' };
     const c0 = Math.max(0, Math.min(focus, trigger ? trigger.t : focus, g.t) - PRE);
     sc.clip = [r1(c0), r1(Math.min(c0 + CLIP_MAX, (T != null ? Math.min(T, g.te + POST) : g.te + POST)))];

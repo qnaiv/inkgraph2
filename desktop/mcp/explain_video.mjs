@@ -1,4 +1,4 @@
-// 解説動画の最小の流れ（D117〜D119）: 試合を選ぶ → 流れが変わった場面を 2〜3 個 → 原本のコマを Claude が見て台本 → 字幕と読み上げつきの mp4。
+// 解説動画の最小の流れ（D117〜D120）: 試合を選ぶ → 流れが変わった場面を 2〜3 個 → 原本のコマを Claude が見て台本 → 字幕と読み上げつきの mp4。
 // 場面の候補と見立ての下書き（資料の観点に照らした意見と根拠）は turning_points.js（AI なし）。自動解析はずれることがあるので、
 // Claude は場面ごとのコマの一覧（frames/<場面>.jpg）を必ず見て、映像で確かめたこと（seen）を台本に書き、映像を正として台本を書く（D119）。
 // 動画化は ffmpeg（InkGraph 同梱）、読み上げはずんだもん（VOICEVOX）。VOICEVOX が起動していなければ、入っているエンジンを起動する。入っていなければエラー（公式サイトから入れる）。
@@ -117,7 +117,7 @@ export async function buildPackage(r) {
     scenes: scenes.map(strip),
     view_names: Object.fromEntries(ids.filter(v => tp.VIEW_NAMES[v]).map(v => [v, tp.VIEW_NAMES[v]])),
     knowledge: { views, spec, stage: stageRow(r.stage, r.rule), weapon: 'この記録には自分のブキが入っていない。ブキの話は、コマで確かめて get_reference（weapon_dict）で引いたときだけ' },
-    note: '自動解析（facts・assess・self）は録画を見ずに数字から作った下書きで、ずれることがある。台本は scenes[].sheet のコマの一覧（と必要なら get_frames）で映像を見て書き、映像と食い違うときは映像を正とする。時刻はバトル開始からの秒。views・assess.basis の番号（K04 など）は資料の行を指す内部の印で、動画には出さない。look は録画のコマで確かめる時刻（get_frames）。facts の値だけが事実（seq は攻め合いの中のやられの順と、そのあとの人数。alive は「自チーム（自分を含む）v 相手」）。assess は資料の観点に当てはめた見立て（意見・次に試すこと・根拠の ID）で、knowledge にその観点の行（turning-points.md）・仕様の数値（splatoon3-spec.md）・ステージ辞書のこのルールの行がある。「最初」と言えるのは self_role が trigger_good／trigger_bad のときだけ（4 対 4 で始まった攻め合いの 1 人目）。has_downs=false の書き出しは味方・敵のやられ時刻が無く、自分のデス・キルと death_ctx の人数だけ。検出はずれることがある（reviewed=false は人が確認していない）。'
+    note: '自動解析（facts・assess・self）は録画を見ずに数字から作った下書きで、ずれることがある。台本は scenes[].sheet のコマの一覧（と必要なら get_frames）で映像を見て書き、映像と食い違うときは映像を正とする。時刻はバトル開始からの秒。views・assess.basis の番号（K04 など）は資料の行を指す内部の印で、動画には出さない。look は録画のコマで確かめる時刻（get_frames）。facts の値だけが事実（seq は攻め合いの中のやられの順と、そのあとの人数。alive は「自チーム（自分を含む）v 相手」）。assess は資料の観点に当てはめた見立て（意見・次に試すこと・根拠の ID）で、knowledge にその観点の行（turning-points.md）・仕様の数値（splatoon3-spec.md）・ステージ辞書のこのルールの行がある。「最初」と言えるのは self_role が trigger_good／trigger_bad のときだけ（4 対 4 で始まった攻め合いの 1 人目）。has_downs=false の書き出しは味方・敵のやられ時刻が無く、自分のデス・キルと death_ctx の人数だけ。検出はずれることがある（reviewed=false は人が確認していない）。自分のキル・デスの記録にも漏れや数秒のずれがあり、記録に無いキルもあるので、誰が倒した・落ちた・その前後関係はコマで決める。カンモンの situation.timing が measured でないときはカウントの読み取りが飛んでいて、止まっていた時間は分からない（0 秒での突破はゲームの仕様上ありえない）。'
   };
 }
 /**
@@ -155,6 +155,8 @@ export const SCRIPT_GUIDE = [
   '1 文は 60 字以内。読み上げるので、記号・英字・カッコを避ける。人数は「2対4」、時刻は「1分40秒」のように言う。「最初に落ちた／倒した」と言ってよいのは、映像で 4 対 4 から 1 人目だと確かめたときだけ。それ以外は「味方が2人落ちて2対4になったところで」のように人数で言う。',
   'take は 1〜2 文で全部で 60 字くらいまで（読み上げの間はスローの映像を流すので、長いと間延びする）。take は問いかけで終わらせず、意見をはっきり言い、なぜそう思うかまで言う。根拠は素材の knowledge（観点の勝ち形・負け形、仕様の数値、ステージ辞書のこのルールの行）と、映像で見たこと。資料にも映像にも無いことは足さない。観点の番号（K04 など）は見る人に通じないので、台本のどこにも書かない。',
   '場面の facts.situation（kanmon＝カンモンの攻防、last_alive＝自分以外の味方が全員落ちた、big_adv＝2人差以上の人数有利）は「そのとき自分がどこで何をしていたか」が見どころ。コマで自分の位置と動きを確かめて言う。',
+  '自分のキル・デスの記録には漏れや数秒のずれがある（記録に無いキルもある）。自分が倒した・落ちた、その順番、カンモン突破やエリア確保の前か後かは、必ずコマで見てから言う。記録だけで「突破の瞬間に落ちていた」「味方が突破してくれた」のように前後関係や誰の手柄かを決めない。',
+  'カンモンは乗ってカンモンの数字を減らさないと突破できないので、「0秒で突破」のようなことはありえない。situation.timing が measured でないときはカウントの読み取りが飛んでいて、止まっていた時間は分からないので、秒数は言わない（break_between は突破がその間のどこかという意味）。ゲームの仕様に合わない数字が素材にあったら、言わずに映像で確かめる。',
   'scenes の id は素材の scenes と同じものを、同じ順で全部（使わない場面は skip: true）。全体で 1〜2 分（全部で 15〜20 文）に収める。ステージ名・ブキ名は get_reference の資料の表記に合わせる。'
 ].join('\n');
 const clampStr = (s, n) => [...String(s ?? '').replace(/[\r\n]+/g, ' ').trim()].slice(0, n).join('');
@@ -181,6 +183,9 @@ export function normalizeScript(script, pkg, { draft = false } = {}) {
   const noNoda = t => String(t).includes('のだ');
   const all = [...strList(script.intro, 2, 120), ...scenes.flatMap(x => [...x.narration, ...x.take]), ...strList(sm.narration, 2, 120)];
   if (!draft && all.some(noNoda)) throw new Error('語尾の「のだ」は使わない決まりです（D119）。「〜だね」「〜してる」などに直してください');
+  // カンモンは乗って数字を減らさないと突破できないので、0 秒での突破はゲームの仕様上ありえない（D120）
+  const zeroKanmon = t => /(^|[^0-9０-９])[0０]秒で(突破|割)/.test(String(t)) || /(カンモン|関門)[^。]*一瞬で(突破|割)/.test(String(t));
+  if ([...all, ...scenes.map(x => x.telop)].some(zeroKanmon)) throw new Error('カンモンを「0秒」「一瞬」で突破する、はゲームの仕様上ありえません（D120）。カウントの読み取りが飛んだ数字なので、秒数は言わずに映像で確かめた内容で書いてください');
   return { format: SCRIPT_FORMAT, id: pkg.id, draft: !!draft, intro: strList(script.intro, 2, 120), scenes, summary: { points: strList(sm.points, 3, 20), narration: strList(sm.narration, 2, 120) } };
 }
 
@@ -198,8 +203,12 @@ const ZUN_TAKE = {
   big_adv: s => [`${say(s.facts.situation.alive)}の大きな有利ができてるね。`, zunMe(s.facts.situation.me)],
   last_alive_down: s => [`味方が全員落ちて、キミ1人になった。そのあとキミも落ちて全滅だね。`, '1人残ったら、倒しに行くより下がるか隠れて、味方の復活を待つ方が押し込まれずに済む。どこにいたかは録画で見てみよう。'],
   last_alive_ok: s => ['味方が全員落ちてキミ1人になったけど、ちゃんと生き残ってるね。全滅しなかったのは大きい！'],
-  kanmon_lost: s => [`相手のヤグラがカンモンに着いてから${Math.round(s.facts.situation.sec)}秒で突破された。カンモンで止まってる間が、乗ってる人を落とすいちばんのチャンスだね。`, zunMe(s.facts.situation.me)],
-  kanmon_break: s => [`カンモンを${Math.round(s.facts.situation.sec)}秒で突破してるね！突破したカンモンではもう止まらないから、大きな前進だね。`],
+  kanmon_lost: s => s.facts.situation.timing === 'measured'
+    ? [`相手のヤグラがカンモンに着いてから${Math.round(s.facts.situation.sec)}秒で突破された。カンモンで止まってる間が、乗ってる人を落とすいちばんのチャンスだね。`, zunMe(s.facts.situation.me)]
+    : ['相手のヤグラにカンモンを突破された。カンモンで止まってる間が、乗ってる人を落とすいちばんのチャンスだね。'],
+  kanmon_break: s => s.facts.situation.timing === 'measured'
+    ? [`カンモンを${Math.round(s.facts.situation.sec)}秒で突破してるね！突破したカンモンではもう止まらないから、大きな前進だね。`]
+    : ['カンモンを突破してるね！突破したカンモンではもう止まらないから、大きな前進だね。'],
   outnumbered_death: s => [`落ちる前から${say(s.self.deaths[0].alive)}で、もう不利だった。`, '人数不利は1人差でも戦力差がかなり大きいから、ここは下がって味方がそろうのを待つのが正解だね。'],
   first_death_lead: () => ['カウントはリードしてた。リード中は待って迎え撃てばいいから、ここで先に仕掛けて落ちるのはもったいないね。'],
   first_death_dakai: () => ['打開は味方とそろって入るのが基本だね。先に落ちると3対4からの打開になって、かなり苦しい。'],
@@ -235,7 +244,8 @@ function zunWhat(s) {
   else if (f.fight && f.net) out.push(`${secJa(s.t)}、${f.net > 0 ? `敵が${f.enemy_down}人` : `味方が${f.own_down}人`}落ちた。`);
   if (f.run) out.push(f.run.side === 'own' ? `そこからカウントを${f.run.delta}進めた！` : `そのあと相手にカウントを${f.run.delta}進められた。`);
   const sit = f.situation;
-  if (sit && sit.kind === 'kanmon') out.unshift(`${secJa(sit.reach_t)}、${sit.side === 'own' ? 'こっちの' : '相手の'}ヤグラがカンモン${sit.n}に着いた。`);
+  if (sit && sit.kind === 'kanmon' && sit.reach_t != null) out.unshift(`${secJa(sit.reach_t)}、${sit.side === 'own' ? 'こっちの' : '相手の'}ヤグラがカンモン${sit.n}に着いた。`);
+  else if (sit && sit.kind === 'kanmon') out.unshift(`${secJa(sit.break_between[1])}までに、${sit.side === 'own' ? 'こっちの' : '相手の'}ヤグラがカンモン${sit.n}を突破した。`);
   if (sit && (sit.kind === 'last_alive' || sit.kind === 'big_adv') && !out.some(x => x.includes(say(sit.alive)))) out.unshift(`${secJa(sit.focus)}、${say(sit.alive)}になった。`);
   if (sit) return out.slice(0, 2);
   const me = s.self || { deaths: [], kills: [] };
