@@ -25,6 +25,7 @@
       "preload.js",
       "zip_store.js",
       "updater.js",
+      "truth_store.js",
       "package.json"
     ],
     "extraResources": [

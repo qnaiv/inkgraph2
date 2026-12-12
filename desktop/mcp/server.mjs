@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
-const SERVER_INFO = { name: 'inkgraph-ai', version: '0.2.0' };
+const SERVER_INFO = { name: 'inkgraph-ai', version: '0.3.0' };
 
 const exportDir = () => process.env.INKGRAPH_AI_EXPORT_DIR || path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'InkGraph', 'ai-export');
 const log = (...a) => process.stderr.write(a.join(' ') + '\n');
@@ -34,6 +34,20 @@ function readJson(name) {
   const file = path.join(exportDir(), name);
   if (!fs.existsSync(file)) throw new NoData(`InkGraph のデスクトップ版で試合を保存すると書き出されます。書き出し先: ${exportDir()}`);
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(`${name} を読めませんでした: ${e.message}`); }
+}
+// D115: 正解データ（修正済みの試合だけ。アプリが ai-export/truth/ に 1 試合 1 ファイルで書く）
+const TRUTH_FILE_RE = /^[0-9A-Za-z_]{1,120}\.json$/;
+function loadTruthIndex() {
+  const file = path.join(exportDir(), 'truth', 'index.json');
+  if (!fs.existsSync(file)) throw new NoData(`正解データがまだありません。InkGraph のデスクトップ版で、要修正の試合を「修正済み」にすると書き出されます（未確認の検出が残っている試合は入りません）。書き出し先: ${path.join(exportDir(), 'truth')}`);
+  try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); if (!j || !Array.isArray(j.matches)) throw new Error('matches がありません'); return j; } catch (e) { throw new Error(`truth/index.json を読めませんでした: ${e.message}`); }
+}
+function loadTruth(id) {
+  const row = loadTruthIndex().matches.find(x => x.id === id);
+  if (!row) throw new NoData(`id ${id} の正解データがありません。list_truth で確認してください（修正済みで、未確認の検出が 0 の試合だけが入ります）`);
+  if (!TRUTH_FILE_RE.test(String(row.file || ''))) throw new Error('truth/index.json のファイル名が不正です');
+  const file = path.join(exportDir(), 'truth', row.file);
+  try { return { file, t: JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch (e) { throw new Error(`${row.file} を読めませんでした: ${e.message}`); }
 }
 const loadRecords = () => { const r = readJson('records.json'); if (!Array.isArray(r)) throw new Error('records.json の形が違います（配列ではありません）'); return r; };
 
@@ -154,6 +168,16 @@ const TOOLS = [
     name: 'get_corrections',
     description: '人が訂正した試合の「ソフトの読み（訂正前）→ 人の値（訂正後）」を返す（ルール・マッチタイプ・ステージ・勝敗・K+A・デス・カウント）と、誤検出（✗）・見逃し（追加）の時刻。検出を直す材料。id を省くと、訂正のある試合・要修正の試合を新しい順に返す。',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: '省略すると訂正のある試合の一覧' }, limit: { type: 'integer', minimum: 1, maximum: 50, description: '既定 20' } }, additionalProperties: false }
+  },
+  {
+    name: 'list_truth',
+    description: '正解データ（人が「修正済み」にした試合。デス・キル・スペシャルの正しい時刻と、直した後のルール・ステージなど）の一覧を新しい順に返す。検出の精度を測る・直すときの物差し。各行に、正しい回数（counts）、ソフトの誤検出の数（false_positives）・見逃しの数（misses）、人が直した結果画面の項目（result_fixes）が付く。要修正パック（ZIP）は要らない。',
+    inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 200, description: '既定 50' }, rule: { type: 'string', description: 'ルールで絞る（直した後の値）' } }, additionalProperties: false }
+  },
+  {
+    name: 'get_truth',
+    description: '正解データ 1 試合分: 正しいデス・キル・スペシャルの時刻（at＝バトル開始からの秒、t＝解析時刻）、ソフトの誤検出・見逃し、直した後の結果画面の値（ルール・ステージ・マッチタイプ・K+A・デス・スペシャル）、人が直した項目（ソフトの読み→人の値）。検出をやり直す信号（cues）は大きいので返さず、そのファイルの場所（file）を返す。回帰テストに取り込むには、リポジトリで node web/tools/regress_import.mjs --from-export を実行する。',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'list_truth の id' } }, required: ['id'], additionalProperties: false }
   }
 ];
 
@@ -216,6 +240,24 @@ async function callTool(name, args = {}) {
       const has = r => r.fix !== 'none' || (r.corrections && (r.corrections.fields.length || r.corrections.false_positives.length || r.corrections.misses.length));
       const rows = recs.filter(has).sort((a, b) => ms(b) - ms(a)).slice(0, lim).map(row);
       return text(pretty({ count: rows.length, matches: rows, note: 'corrections.fields＝結果画面の項目の訂正（software＝ソフトの読み、human＝人の値）。false_positives＝人が✗にした検出、misses＝人が足した見逃し（時刻はバトル開始からの秒）。' }));
+    }
+    if (name === 'list_truth') {
+      const idx = loadTruthIndex(), lim = Math.max(1, Math.min(200, Number.isFinite(+args.limit) && args.limit ? Math.floor(+args.limit) : 50));
+      const rows = idx.matches.filter(r => !args.rule || r.rule === args.rule).slice(0, lim).map(({ file, ...r }) => r);
+      return text(pretty({ count: rows.length, total: idx.matches.length, updated: idx.updated, dir: path.join(exportDir(), 'truth'), matches: rows, note: 'counts＝人が確かめた正しい回数。false_positives / misses＝ソフトの誤検出・見逃しの数。result_fixes＝人が直した結果画面の項目。詳しくは get_truth。' }));
+    }
+    if (name === 'get_truth') {
+      const { file, t } = loadTruth(args.id), b = Number(t.battle_start) || 0;
+      const rel = e => ({ ...e, at: Math.round((e.t - b) * 10) / 10 });
+      const sw = t.software || {};
+      return text(pretty({
+        id: t.id, created: t.created, fixed_at: t.fixed_at, file,
+        truth_result: (t.truth && t.truth.result) || null, counts: t.counts,
+        events: ((t.truth && t.truth.events) || []).map(rel),
+        software_errors: { false_positives: ((t.diff && t.diff.false_positives) || []).map(rel), misses: ((t.diff && t.diff.misses) || []).map(rel), result_fixes: (t.diff && t.diff.result_fixes) || [] },
+        software_read: { match_type: sw.match_type ?? null, result_screen: sw.result_screen ?? null, source_height: sw.source ? sw.source.height ?? null : null, has_cues: !!sw.cues },
+        note: 'at＝バトル開始からの秒（get_match・get_frames と同じ）。t＝解析時刻（回帰テストの truth.json と同じ）。events は ✓ にした検出と人が足した見逃し。'
+      }));
     }
     return null;
   } catch (e) {

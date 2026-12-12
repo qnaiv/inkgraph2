@@ -1193,3 +1193,15 @@
   - ブキの見本（`killer_lib.json`・`enemy_icon_lib.json`）は増やしていない。作るには、デスごとの吹き出しの名前を人が確かめた正解（`labels/killer/killer_truth.json`）が要る。
 - テスト：`area_count_check`（(3b)・(11) を足した）、`unknown_rule_check`（(10)〜(12)）、`fest_rule_check`（(5)・(5b)）、`stage_assets_check`（新規）。
 - 未確認：アプリでの再解析（エリア・アサリのカウント推移とタグが期待どおりに出るか）。アサリのカウントは「ゴールで入る点」の推移で、エリアの「のこり」とは意味が違う（局面タグの抑え/打開は、のこりの差で決める従来の方式のまま）。
+
+## D115 (2026-12-12) 正解データを ZIP なしで渡す（ai-export/truth と MCP の list_truth・get_truth、回帰テストの --from-export）
+- 背景：検出の精度を上げる流れ（人が要修正の試合を直す → 正解データ → 回帰テスト D100）は、要修正パック（ZIP）を書き出して Claude に渡す手作業が要った。records.json（D97/D111）には訂正は入るが、検出をやり直す信号（cues）が無いので、回帰テストには使えなかった。
+- 変更①（`web/src/ai_export.js`）：`truthOf(m)`。「修正済み」で、未確認の検出が 0 で、cues のある試合だけを正解データにする。中身は要修正パックの software.json と同じ項目（`id`・`battle`・`cues`・`team_hue`・`result_screen`・`match_type`・`source.height`）と、正解（✓ にした検出＋人が足した見逃しの時刻）、直した後の結果画面の値（ルール・ステージ・マッチタイプ・K+A・デス・スペシャル）、ソフトの誤り（誤検出・見逃し・結果画面の訂正）。録画のパス・静止画・アイコン・source の名前は入れない。`buildExport` が `truths` も返す。
+- 変更②（`desktop/truth_store.js`・`desktop/main.js` の `export:write`）：`ai-export/truth/<試合ID>.json`（ID は要修正パックと同じ `safeId`）と `truth/index.json`（一覧。cues なし）を書く。今の一覧に無い古いファイル（修正済みを外した試合など）は消す。ファイル名は英数字と `_` だけ。いままでどおり、試合の保存・修正のたびに自動で書き出す。
+- 変更③（`desktop/mcp/server.mjs`、0.3.0）：読むだけのツール `list_truth`（一覧・ルールで絞れる）と `get_truth`（1 試合分。時刻はバトル開始からの秒 `at` と解析時刻 `t` の両方。cues は大きいので返さず、ファイルの場所を返す）。一覧のファイル名が truth フォルダの外を指していたら読まない。
+- 変更④（`web/tools/regress_import.mjs`）：`--from-export [フォルダ]` で、書き出しから fixtures を作る（省くと `INKGRAPH_AI_EXPORT_DIR` か `%APPDATA%/InkGraph/ai-export`）。truth.json に `result`（直した後のルール・ステージなど）も付く（regress_check は使わない。ステージ・ルール判定の物差しにする予定）。`--dry` で書かずに確かめられる。ZIP から取り込む従来の使い方も残す。
+- 流れ：アプリで「修正済み」にする → PC の Claude が `list_truth` で新しい正解を見る → `node web/tools/regress_import.mjs --from-export` → `node web/tools/regress_check.mjs`。ZIP は要らない。
+- 確かめたこと：`web/tools/ai_export_check.mjs`（(25)〜(31)。今の fixtures の 1 試合をアプリの保存形に組み直し、書き出し→取り込みで同じ software.json・同じ正解の時刻になること）、`desktop/mcp/server_check.mjs`（(34)〜(40)）、`regress_check`（変化なし）。
+- 未確認（Windows 実機）：アプリが実際に `truth/` を書くこと（`export:write` の経路。デスクトップ版の起動テストはこの環境で動かしていない）、修正済みの試合が多いときの書き出しの時間（cues 込みで毎回すべて書き直す）、Claude Desktop から `list_truth`・`get_truth` が見えること、実データでの `--from-export`。
+- 注意：書き出しは、アプリを新しい版にして起動した後（または試合を保存・修正した後）に作られる。それより前に「修正済み」にした試合も、次の書き出しで入る。
+
