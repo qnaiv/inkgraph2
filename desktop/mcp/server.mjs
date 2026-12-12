@@ -1,5 +1,6 @@
 // InkGraph AI 連携: MCP サーバー（stdio・依存ゼロ）。アプリが書き出した records.json を読み、Claude / Gemini CLI などに試合の要約を渡す。読み取り専用。
 // b22: 録画のあるこの PC 上では、録画のパス・指定した秒のコマ（画像）・検出の根拠・人の訂正（訂正前/後）も返す。コマは同梱の ffmpeg で 1 枚ずつ取り出す（動画全体は渡さない）。
+// D117: 解説動画の流れ（list_explain_candidates・get_explain_package・save_explain_script・make_explain_video）。書くのは ai-export/explain/<試合ID>/ の台本と、録画の隣の「解説」フォルダの mp4 だけ。
 // stdout には JSON-RPC だけを書く（ログは stderr）。
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
-const SERVER_INFO = { name: 'inkgraph-ai', version: '0.3.0' };
+const SERVER_INFO = { name: 'inkgraph-ai', version: '0.4.0' };
 
 const exportDir = () => process.env.INKGRAPH_AI_EXPORT_DIR || path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'InkGraph', 'ai-export');
 const log = (...a) => process.stderr.write(a.join(' ') + '\n');
@@ -28,6 +29,10 @@ function loadAggregate() {
   }
   return aggregatePromise;
 }
+
+// D117: 解説動画（explain_video.mjs。turning_points.js を読む）
+let explainPromise = null;
+const loadExplain = () => (explainPromise ||= import(pathToFileURL(path.join(HERE, 'explain_video.mjs')).href));
 
 class NoData extends Error {}
 function readJson(name) {
@@ -257,8 +262,73 @@ const TOOLS = [
     name: 'get_truth',
     description: '正解データ 1 試合分: 正しいデス・キル・スペシャルの時刻（at＝バトル開始からの秒、t＝解析時刻）、ソフトの誤検出・見逃し、直した後の結果画面の値（ルール・ステージ・マッチタイプ・K+A・デス・スペシャル）、人が直した項目（ソフトの読み→人の値）。検出をやり直す信号（cues）は大きいので返さず、そのファイルの場所（file）を返す。回帰テストに取り込むには、リポジトリで node web/tools/regress_import.mjs --from-export を実行する。',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'list_truth の id' } }, required: ['id'], additionalProperties: false }
+  },
+  {
+    name: 'list_explain_candidates',
+    description: '自分専用の解説動画にする試合の候補を返す。録画のある自分の試合を新しい順に limit 件見て、流れが大きく変わった場面（良い・悪い）の大きさ teach_score の高い順に top 件。場面の選び方は手元のルール（AI なし）。解説動画を作るときに最初に呼ぶ。',
+    inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 100, description: '見る試合の数。既定 20' }, top: { type: 'integer', minimum: 1, maximum: 20, description: '返す候補の数。既定 5' } }, additionalProperties: false }
+  },
+  {
+    name: 'get_explain_package',
+    description: '解説動画の素材（試合の情報と、動画に使う場面 2〜3 個: 向き・きっかけ・自分の関わり方・観点 ID・事実 facts・定型文 text・切り出し範囲 clip）と、台本の書き方を返す。数百〜千字。この素材の事実だけで台本を書き、save_explain_script で保存する。場面のコマを見たいときは get_frames に trigger.t と t_end を渡す（全部の場面では見ない）。動画を作り始めた後は、作成の状態（video）も返す。',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: '試合の id（list_explain_candidates から）' } }, required: ['id'], additionalProperties: false }
+  },
+  {
+    name: 'save_explain_script',
+    description: '解説動画の台本を保存する（ai-export/explain/<試合ID>/script.json）。形は get_explain_package の script_guide のとおり。場面の id が素材とそろわない・文が空などは、理由つきのエラーで保存しない。保存したら make_explain_video で動画にする。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: '試合の id' },
+        script: { type: 'object', description: '{ title, intro:[文], scenes:[{ id, caption, narration:[文] }], summary:{ points:[…], narration:[文] } }' }
+      },
+      required: ['id', 'script'], additionalProperties: false
+    }
+  },
+  {
+    name: 'make_explain_video',
+    description: '解説動画（mp4）を、この PC で作り始める。保存した台本があればそれを、無ければ定型文を読み上げる。読み上げは VOICEVOX（起動していれば）→ Windows の音声合成 → 字幕だけ の順。作成は裏で進み（1〜2 分）、すぐ戻る。できたかどうかと出力先は get_explain_package の video で確かめる。出力先は録画と同じフォルダの「解説」フォルダ。',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: '試合の id' }, tts: { type: 'string', enum: ['auto', 'voicevox', 'sapi', 'none'], description: '読み上げ。既定 auto' }, speaker: { type: 'integer', minimum: 0, maximum: 200, description: 'VOICEVOX の話者 ID。既定 3（ずんだもん）' } }, required: ['id'], additionalProperties: false }
   }
 ];
+
+const pidAlive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+async function explainTool(name, args) {
+  const ex = await loadExplain(), dir = exportDir();
+  if (name === 'list_explain_candidates') {
+    const lim = Math.max(1, Math.min(100, Math.floor(+args.limit) || 20)), top = Math.max(1, Math.min(20, Math.floor(+args.top) || 5));
+    const rows = await ex.candidates(loadRecords(), { limit: lim, top });
+    return text(pretty({ count: rows.length, candidates: rows, note: rows.length ? '次は get_explain_package に id を渡す。teach_score は手元のルールでの目安（検出はずれることがある）。' : '録画のある自分の試合で、流れが変わった場面が 2 つ以上ある試合がありません（直近の試合）。limit を増やすと古い試合も見ます。' }));
+  }
+  const r = needRecord(args.id), wd = ex.workDirOf(r.id, dir);
+  if (name === 'get_explain_package') {
+    const pkg = await ex.buildPackage(r);
+    let st = ex.readStatus(r.id, dir);
+    if (st && st.state === 'rendering' && st.pid && !pidAlive(st.pid)) st = { ...st, state: 'failed', error: '作成の途中で止まりました（ログ: render.log）' };
+    return text(pretty({ ...pkg, video_file: ex.hasVideo(r) ? r.video.path : null, script_saved: fs.existsSync(path.join(wd, 'script.json')), video: st, script_guide: ex.SCRIPT_GUIDE }));
+  }
+  if (name === 'save_explain_script') {
+    const pkg = await ex.buildPackage(r);
+    if (pkg.scenes.length < 2) return fail('この試合では流れが変わった場面が 2 つ見つからないので、解説動画にできません');
+    let sc; try { sc = ex.normalizeScript(args.script, pkg); } catch (e) { return fail(`台本を保存しませんでした: ${e.message}`); }
+    fs.mkdirSync(wd, { recursive: true }); fs.writeFileSync(path.join(wd, 'script.json'), JSON.stringify(sc, null, 1));
+    return text(pretty({ saved: path.join(wd, 'script.json'), scenes: sc.scenes.length, sentences: sc.intro.length + sc.scenes.reduce((a, s) => a + s.narration.length, 0) + sc.summary.narration.length, next: 'make_explain_video で動画にする' }));
+  }
+  if (name === 'make_explain_video') {
+    if (!ex.hasVideo(r)) return fail(videoState(r).reason || 'この試合の録画が見つかりません');
+    const st = ex.readStatus(r.id, dir);
+    if (st && st.state === 'rendering' && st.pid && pidAlive(st.pid)) return text(pretty({ state: 'rendering', started: st.started, note: 'すでに作成中です。get_explain_package の video で確かめてください' }));
+    fs.mkdirSync(wd, { recursive: true });
+    const logf = path.join(wd, 'render.log'), fd = fs.openSync(logf, 'w');
+    const a = [path.join(HERE, 'explain_video.mjs'), '--id', r.id, '--export-dir', dir];
+    if (args.tts) a.push('--tts', String(args.tts));
+    if (Number.isFinite(+args.speaker) && args.speaker !== undefined) a.push('--speaker', String(Math.floor(+args.speaker)));
+    const p = spawn(process.execPath, a, { detached: true, windowsHide: true, stdio: ['ignore', fd, fd], env: process.env });
+    p.unref(); fs.closeSync(fd);
+    return text(pretty({ state: 'started', pid: p.pid, script: fs.existsSync(path.join(wd, 'script.json')) ? '保存した台本' : '定型文', log: logf, note: '1〜2 分かかります。できたら get_explain_package の video.state が done になり、video.out に mp4 の場所が出ます。' }));
+  }
+  return null;
+}
 
 async function callTool(name, args = {}) {
   try {
@@ -352,6 +422,7 @@ async function callTool(name, args = {}) {
         note: 'at＝バトル開始からの秒（get_match・get_frames と同じ）。t＝解析時刻（回帰テストの truth.json と同じ）。events は ✓ にした検出と人が足した見逃し。'
       }));
     }
+    if (['list_explain_candidates', 'get_explain_package', 'save_explain_script', 'make_explain_video'].includes(name)) return await explainTool(name, args || {});
     return null;
   } catch (e) {
     return fail(e instanceof NoData ? e.message : `エラー: ${e.message}`);

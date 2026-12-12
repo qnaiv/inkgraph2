@@ -48,7 +48,7 @@ try {
 
   const list = await s.call('tools/list');
   const names = (list.result.tools || []).map(t => t.name).sort().join(',');
-  check(names === 'get_analysis,get_corrections,get_frames,get_match,get_reference,get_summary,get_truth,get_video,list_matches,list_truth' && list.result.tools.every(t => t.inputSchema && t.inputSchema.type === 'object' && t.description.length > 20), '(4) tools/list: 10 個・説明と入力スキーマ付き', names);
+  check(names === 'get_analysis,get_corrections,get_explain_package,get_frames,get_match,get_reference,get_summary,get_truth,get_video,list_explain_candidates,list_matches,list_truth,make_explain_video,save_explain_script' && list.result.tools.every(t => t.inputSchema && t.inputSchema.type === 'object' && t.description.length > 20), '(4) tools/list: 14 個・説明と入力スキーマ付き', names);
 
   const sum = await s.call('tools/call', { name: 'get_summary', arguments: {} });
   const sj = jsonOf(toolText(sum));
@@ -200,6 +200,38 @@ try {
   check(gt3.result.isError === true && toolText(gt3).includes('不正'), '(40) get_truth: 一覧のファイル名が truth フォルダの外を指していたら読まない');
 } catch (e) { check(false, '(例外4) ' + e.message, s4.stderr()); }
 finally { s4.stop(); fs.rmSync(dir4, { recursive: true, force: true }); }
+
+// ---- D117: 解説動画（候補・素材・台本・作成）
+const dir5 = fs.mkdtempSync(path.join(os.tmpdir(), 'inkgraph-ex-'));
+const hasFf = spawnSync('ffmpeg', ['-version']).status === 0;
+const vid = path.join(dir5, '20261212_ガチエリア_テスト_WIN.mp4');
+if (hasFf) spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=s=320x180:r=15:d=200', '-f', 'lavfi', '-i', 'sine=d=200', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-shortest', vid]);
+else fs.writeFileSync(vid, 'x');
+const areaSeries = []; { let o = 0, e = 0; for (let t = 0; t <= 180; t++) { if (t > 45 && t <= 63) o += 1.67; if (t > 125 && t <= 146) e += 1.67; areaSeries.push([t, Math.round(o), Math.round(e)]); } }
+const EX = { ...rec('x1', iso(10), { rule: 'ガチエリア', stage: 'ユノハナ大渓谷', battle_sec: 180, deaths: [120], kills: [40.2], death_ctx: [{ t: 120, alive: '4v4', man: 'even', phase: '抑え', tags: [] }], specials: [38], count_series: areaSeries,
+  downs: { L0: [[120, 128.5]], L1: [[122, 130]], L2: [[124, 132]], L3: [], R0: [[40, 48]], R1: [[42, 50]], R2: [[44, 52]], R3: [] } }), video: { path: vid, battle_start_pos: 5 } };
+fs.writeFileSync(path.join(dir5, 'records.json'), JSON.stringify([EX, rec('x0', iso(20), { video: { path: path.join(dir5, 'nothing.mp4'), battle_start_pos: 5 } })]));
+const s5 = start(dir5);
+try {
+  await s5.call('initialize', { protocolVersion: '2024-11-05' });
+  const lc = jsonOf(toolText(await s5.call('tools/call', { name: 'list_explain_candidates', arguments: {} })));
+  check(lc.count === 1 && lc.candidates[0].id === 'x1' && lc.candidates[0].scenes.length === 2, '(41) list_explain_candidates: 録画のある試合だけ、場面 2 つ', JSON.stringify(lc).slice(0, 160));
+  const pk = jsonOf(toolText(await s5.call('tools/call', { name: 'get_explain_package', arguments: { id: 'x1' } })));
+  check(pk.scenes.length === 2 && pk.scenes[0].dir === 'good' && pk.scenes[0].self_role === 'trigger_good' && pk.scenes[1].dir === 'bad' && pk.scenes[1].self_role === 'trigger_bad' && pk.scenes[1].views.includes('Z03') && pk.script_guide.includes('narration') && pk.video === null && pk.view_names.Z03, '(42) get_explain_package: 良い・悪いの場面、きっかけ、観点、台本の書き方', JSON.stringify(pk.scenes.map(x => [x.id, x.dir, x.self_role, x.views])));
+  const bad = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { scenes: [{ id: 's1', narration: ['a'] }] } } });
+  check(bad.result.isError === true && toolText(bad).includes('s2'), '(43) save_explain_script: 場面が足りない台本は保存しない', toolText(bad));
+  const script = { title: 'テスト', intro: ['はじめます。'], scenes: [{ id: 's1', caption: '先に倒した', narration: ['最初に敵を倒しました。'] }, { id: 's2', caption: '先に落ちた', narration: ['最初に落ちました。'] }], summary: { points: ['先に落ちない'], narration: ['おわり。'] } };
+  const ok = jsonOf(toolText(await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script } })));
+  check(ok.scenes === 2 && ok.sentences === 4 && fs.existsSync(ok.saved), '(44) save_explain_script: 保存して文の数を返す', JSON.stringify(ok));
+  const nv = await s5.call('tools/call', { name: 'make_explain_video', arguments: { id: 'x0' } });
+  check(nv.result.isError === true && toolText(nv).includes('見つかりません'), '(45) make_explain_video: 録画が無い試合は作らない', toolText(nv).slice(0, 60));
+  if (hasFf) {
+    const mk = jsonOf(toolText(await s5.call('tools/call', { name: 'make_explain_video', arguments: { id: 'x1', tts: 'none' } })));
+    let st = null; for (let i = 0; i < 120; i++) { await new Promise(r => setTimeout(r, 500)); st = jsonOf(toolText(await s5.call('tools/call', { name: 'get_explain_package', arguments: { id: 'x1' } }))).video; if (st && st.state !== 'rendering') break; }
+    check(mk.state === 'started' && st && st.state === 'done' && fs.existsSync(st.out) && st.out.includes('解説') && st.engine === 'none', '(46) make_explain_video: 裏で mp4 を作り、状態が done になる', JSON.stringify(st));
+  } else console.log('SKIP (46) ffmpeg が無いので動画は作らない');
+} catch (e) { check(false, '(例外5) ' + e.message, s5.stderr()); }
+finally { s5.stop(); fs.rmSync(dir5, { recursive: true, force: true }); }
 
 fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(empty, { recursive: true, force: true });
 if (fails) { console.log(`\n${fails} check(s) FAILED`); process.exit(1); }
