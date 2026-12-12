@@ -1,12 +1,14 @@
-// 解説動画の最小の流れ（D117・D118）: 試合を選ぶ → 流れが変わった場面を 2〜3 個 → 台本 → 字幕と読み上げつきの mp4。
-// 場面選びと見立て（資料の観点に照らした意見と根拠）は turning_points.js（AI なし）。Claude が台本（script.json）を書けばそれを、無ければ見立てを元にした台本を読む。
+// 解説動画の最小の流れ（D117〜D119）: 試合を選ぶ → 流れが変わった場面を 2〜3 個 → 原本のコマを Claude が見て台本 → 字幕と読み上げつきの mp4。
+// 場面の候補と見立ての下書き（資料の観点に照らした意見と根拠）は turning_points.js（AI なし）。自動解析はずれることがあるので、
+// Claude は場面ごとのコマの一覧（frames/<場面>.jpg）を必ず見て、映像で確かめたこと（seen）を台本に書き、映像を正として台本を書く（D119）。
 // 動画化は ffmpeg（InkGraph 同梱）、読み上げはずんだもん（VOICEVOX）。VOICEVOX が起動していなければ、入っているエンジンを起動する。入っていなければエラー（公式サイトから入れる）。
 // 依存ゼロ（Node 18 以上。Electron の ELECTRON_RUN_AS_NODE でも動く）。MCP サーバー（server.mjs）からも読み込まれる。
 //
 // コマンド（録画のある PC で）:
 //   node desktop/mcp/explain_video.mjs --pick                 解説に向く試合の候補（直近 20 試合から）
-//   node desktop/mcp/explain_video.mjs --id best --package    場面と見立て（Claude に渡す素材）を書くだけ
-//   node desktop/mcp/explain_video.mjs --id best              mp4 を作る（台本があれば使う）
+//   node desktop/mcp/explain_video.mjs --id best --package    場面と見立て、場面ごとのコマの一覧（Claude に渡す素材）を書くだけ
+//   node desktop/mcp/explain_video.mjs --id best              mp4 を作る（Claude が書いた台本 script.json が要る）
+//   node desktop/mcp/explain_video.mjs --id best --draft      台本なしで、見立ての下書きから作る（映像を見ていない確かめ用）
 //   オプション: --id <試合ID|best> --script <台本.json> --out <mp4> --voicevox-path <run.exe> --export-dir <ai-export>
 //              --tts sapi|none は確かめ用（ずんだもんではない声・音なし）
 import fs from 'node:fs';
@@ -17,7 +19,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const SCRIPT_FORMAT = 2;
+export const SCRIPT_FORMAT = 3;
 export const DEFAULTS = { tts: 'voicevox', voicevox: 'http://127.0.0.1:50021', speed: 1.2, width: 1280, height: 720, fps: 30, gameVolume: 0.3 };
 
 // ---- 場所 ----
@@ -115,74 +117,108 @@ export async function buildPackage(r) {
     scenes: scenes.map(strip),
     view_names: Object.fromEntries(ids.filter(v => tp.VIEW_NAMES[v]).map(v => [v, tp.VIEW_NAMES[v]])),
     knowledge: { views, spec, stage: stageRow(r.stage, r.rule), weapon: 'この記録には自分のブキが入っていない。ブキの話は、コマで確かめて get_reference（weapon_dict）で引いたときだけ' },
-    note: '時刻はバトル開始からの秒。views・assess.basis の番号（K04 など）は資料の行を指す内部の印で、動画には出さない。look は録画のコマで確かめる時刻（get_frames）。facts の値だけが事実（seq は攻め合いの中のやられの順と、そのあとの人数。alive は「自チーム（自分を含む）v 相手」）。assess は資料の観点に当てはめた見立て（意見・次に試すこと・根拠の ID）で、knowledge にその観点の行（turning-points.md）・仕様の数値（splatoon3-spec.md）・ステージ辞書のこのルールの行がある。「最初」と言えるのは self_role が trigger_good／trigger_bad のときだけ（4 対 4 で始まった攻め合いの 1 人目）。has_downs=false の書き出しは味方・敵のやられ時刻が無く、自分のデス・キルと death_ctx の人数だけ。検出はずれることがある（reviewed=false は人が確認していない）。'
+    note: '自動解析（facts・assess・self）は録画を見ずに数字から作った下書きで、ずれることがある。台本は scenes[].sheet のコマの一覧（と必要なら get_frames）で映像を見て書き、映像と食い違うときは映像を正とする。時刻はバトル開始からの秒。views・assess.basis の番号（K04 など）は資料の行を指す内部の印で、動画には出さない。look は録画のコマで確かめる時刻（get_frames）。facts の値だけが事実（seq は攻め合いの中のやられの順と、そのあとの人数。alive は「自チーム（自分を含む）v 相手」）。assess は資料の観点に当てはめた見立て（意見・次に試すこと・根拠の ID）で、knowledge にその観点の行（turning-points.md）・仕様の数値（splatoon3-spec.md）・ステージ辞書のこのルールの行がある。「最初」と言えるのは self_role が trigger_good／trigger_bad のときだけ（4 対 4 で始まった攻め合いの 1 人目）。has_downs=false の書き出しは味方・敵のやられ時刻が無く、自分のデス・キルと death_ctx の人数だけ。検出はずれることがある（reviewed=false は人が確認していない）。'
   };
+}
+/**
+ * 場面ごとのコマの一覧（D119）: 切り出し範囲を 12 等分した時刻のコマを 4×3 に並べた 1 枚の JPEG（1 コマ 384×216）。
+ * Claude はこれを見て、自動解析の事実が映像と合っているかを確かめる。返り値: { <場面id>: { file, times, layout } }
+ */
+export const SHEET = { cols: 4, rows: 3, w: 384, h: 216 };
+export async function sceneSheets(r, pkg, { exportDir: dir, workDir, ffmpeg: ffPath } = {}) {
+  if (!hasVideo(r)) return {};
+  const wd = workDir || workDirOf(r.id, dir), fd = path.join(wd, 'frames'); fs.mkdirSync(fd, { recursive: true });
+  const ff = ffPath || findFfmpeg(dir), n = SHEET.cols * SHEET.rows, out = {};
+  for (const s of pkg.scenes) {
+    const [a, b] = s.clip, len = Math.max(1, b - a), step = len / n;
+    const times = Array.from({ length: n }, (_, i) => Math.round((a + step * (i + 0.5)) * 10) / 10);
+    const file = path.join(fd, `${s.id}.jpg`);
+    await ffmpeg(ff, ['-ss', Math.max(0, r.video.battle_start_pos + a).toFixed(2), '-t', len.toFixed(2), '-i', r.video.path,
+      '-vf', `fps=${(n / len).toFixed(4)},scale=${SHEET.w}:${SHEET.h},tile=${SHEET.cols}x${SHEET.rows}`, '-frames:v', '1', '-q:v', '4', file]);
+    out[s.id] = { file, times, layout: `${SHEET.cols}列×${SHEET.rows}行。左上から右へ、行ごとに時刻順（約 ${step.toFixed(1)} 秒おき）` };
+  }
+  return out;
+}
+/** 素材にコマの一覧を足す（作れなければそのまま） */
+export async function withSheets(r, pkg, opt = {}) {
+  let sh = {}; try { sh = await sceneSheets(r, pkg, opt); } catch (e) { pkg.sheet_error = e.message; }
+  pkg.scenes.forEach(s => { if (sh[s.id]) s.sheet = sh[s.id]; });
+  return pkg;
 }
 /** 台本の決まり（Claude に見せる） */
 export const SCRIPT_GUIDE = [
-  '台本（script）の形: { "title": "20字以内のつかみ", "intro": ["文"]（1〜2文）, "scenes": [{ "id": "s1", "caption": "20字以内", "narration": ["文"]（1〜3文。何が起きたか）, "take": ["文"]（1〜3文。見立て）, "telop": "24字以内。見立ての一言", "basis": "40字以内。根拠" }], "summary": { "points": ["24字以内"]（1〜3個。次に試すこと）, "narration": ["文"]（1〜2文） } }',
-  '話し手はずんだもん。語尾は「〜のだ」「〜なのだ」、視聴者は「キミ」。友だちとリプレイを見ながら話すくらいラフに。です・ます調や「振り返ります」「見ていきましょう」のような硬い言い方、教科書のような言い回しはしない。intro は前置きなしで、いちばん大きい場面を一言でつかむ。',
-  '1 文は 60 字以内。読み上げるので、記号・英字・カッコを避ける。人数は「2対4」、時刻は「1分40秒」のように言う。',
-  'narration は素材の facts の事実だけ（seq で人数の流れを言う）。「最初に落ちた／倒した」と言ってよいのは self_role が trigger_bad／trigger_good のときだけ。それ以外は「味方が2人落ちて2対4になったところで」のように人数で言う。',
-  'take は問いかけで終わらせず、意見をはっきり言う。素材の assess と knowledge（観点の勝ち形・負け形、仕様の数値、ステージ辞書のこのルールの行）に照らして、なぜそう思うかまで言う。資料と facts に無いことは足さない。位置・塗り・ブキが要る話は、get_frames で録画のコマを見て確かめたときだけ言い、見ていなければ「どこで落ちたかは録画で見てほしいのだ」のように言う。',
-  'telop は take の結論を短く（例「不利なら下がって待つ」）。basis は根拠の中身を短く（例「人数不利のときは下がってそろうのを待つ／4対2で戦力差は約4倍」）。観点の番号（K04 など）は見る人に通じないので、台本のどこにも書かない。summary.points は次の試合で試すこと。',
-  '場面の facts.situation（kanmon＝カンモンの攻防、last_alive＝自分以外の味方が全員落ちた、big_adv＝2人差以上の人数有利）は「そのとき自分が何をしていたか」が見どころ。タイムラインに位置は無いので、言えるのは生きていたか・倒したか・落ちたかまで。どこで何をしていたかは、look の時刻を get_frames で見て確かめたときだけ言い、見ていなければ分からないと言う。',
-  'scenes の id は素材の scenes と同じものを、同じ順で全部。全体で 1〜2 分（全部で 15〜20 文）に収める。ステージ名・ブキ名は get_reference の資料の表記に合わせる。'
+  'いちばん大事: 台本は映像を見てから書く。素材の facts・assess・self は録画を見ずに数字から作った下書きで、やられの見落とし・人数のずれがある。場面ごとに scenes[].sheet のコマの一覧（4×3、時刻は sheet.times）を必ず見て、誰が落ちたか・自分が生きていたか・どこで何をしていたか・ヤグラやエリアがどうなっていたかを確かめる。細かいところは get_frames で見る。',
+  '映像で確かめたことは、場面ごとに seen（時刻つきの短い文 1〜6 個。例「1分32秒 自分がヤグラ横で敵を1人倒す」）に書く。映像と facts が食い違うときは映像を正として narration・take を書き、食い違いを seen に「下書きでは〜だが、映像では〜」と残す。映像で見ても流れが動いていない場面は skip: true にしてよい（残りが 1 つ以上）。',
+  '台本（script）の形: { "intro": ["文"]（1〜2文）, "scenes": [{ "id": "s1", "seen": ["文"], "narration": ["文"]（1〜3文。何が起きたか）, "take": ["文"]（1〜3文。見立て）, "telop": "20字以内。こうすべきという指摘", "skip": false }], "summary": { "points": ["20字以内"]（1〜3個。こうすべきという指摘）, "narration": ["文"]（1〜2文） } }',
+  '読み上げはずんだもんの声だが、語尾の「のだ」「なのだ」は使わない。「〜だね」「〜してる」「〜しよう」くらいのくだけた話し言葉で、友だちとリプレイを見ながら話す感じ。視聴者は「キミ」。です・ます調や「振り返ります」「見ていきましょう」のような硬い言い方はしない。intro は前置きなしで、いちばん大きい場面を一言でつかむ。',
+  '画面に出る文字は、セリフの字幕と、telop（こうすべきという指摘）と、summary.points だけ。telop・points は「カンモンで乗っている人を先に落とす」のように、次にどうすべきかを短く言い切る（「ここ！」「根拠:」のような見出しや合図は書かない）。根拠は take の中で話す。',
+  '1 文は 60 字以内。読み上げるので、記号・英字・カッコを避ける。人数は「2対4」、時刻は「1分40秒」のように言う。「最初に落ちた／倒した」と言ってよいのは、映像で 4 対 4 から 1 人目だと確かめたときだけ。それ以外は「味方が2人落ちて2対4になったところで」のように人数で言う。',
+  'take は 1〜2 文で全部で 60 字くらいまで（読み上げの間はスローの映像を流すので、長いと間延びする）。take は問いかけで終わらせず、意見をはっきり言い、なぜそう思うかまで言う。根拠は素材の knowledge（観点の勝ち形・負け形、仕様の数値、ステージ辞書のこのルールの行）と、映像で見たこと。資料にも映像にも無いことは足さない。観点の番号（K04 など）は見る人に通じないので、台本のどこにも書かない。',
+  '場面の facts.situation（kanmon＝カンモンの攻防、last_alive＝自分以外の味方が全員落ちた、big_adv＝2人差以上の人数有利）は「そのとき自分がどこで何をしていたか」が見どころ。コマで自分の位置と動きを確かめて言う。',
+  'scenes の id は素材の scenes と同じものを、同じ順で全部（使わない場面は skip: true）。全体で 1〜2 分（全部で 15〜20 文）に収める。ステージ名・ブキ名は get_reference の資料の表記に合わせる。'
 ].join('\n');
 const clampStr = (s, n) => [...String(s ?? '').replace(/[\r\n]+/g, ' ').trim()].slice(0, n).join('');
 const strList = (a, max, n) => (Array.isArray(a) ? a : []).map(x => clampStr(x, n)).filter(Boolean).slice(0, max);
 /** 台本を確かめて整える。合わなければ Error（理由つき） */
-export function normalizeScript(script, pkg) {
+export function normalizeScript(script, pkg, { draft = false } = {}) {
   if (!script || typeof script !== 'object') throw new Error('台本がオブジェクトではありません');
   const ids = pkg.scenes.map(s => s.id), got = Array.isArray(script.scenes) ? script.scenes : [];
+  const miss = ids.filter(id => !got.some(x => x && x.id === id));
+  if (miss.length) throw new Error(`台本に場面 ${miss.join(', ')} がありません（素材の場面: ${ids.join(', ')}。使わない場面は skip: true）`);
   const scenes = ids.map(id => {
     const s = got.find(x => x && x.id === id);
-    if (!s) throw new Error(`台本に場面 ${id} がありません（素材の場面: ${ids.join(', ')}）`);
+    if (s.skip === true) return null;
+    const seen = strList(s.seen, 6, 120);
+    if (!seen.length && !draft) throw new Error(`場面 ${id} の seen が空です。コマの一覧（scenes[].sheet）か get_frames で映像を見て、確かめたことを書いてください`);
     const narration = strList(s.narration, 4, 120);
     if (!narration.length) throw new Error(`場面 ${id} の narration が空です`);
-    return { id, caption: clampStr(s.caption, 20), narration, take: strList(s.take, 3, 120), telop: clampStr(s.telop, 24), basis: clampStr(s.basis, 40) };
-  });
+    return { id, seen, narration, take: strList(s.take, 3, 120), telop: clampStr(s.telop, 20) };
+  }).filter(Boolean);
+  if (!scenes.length) throw new Error('全部の場面が skip です。1 つ以上は残してください');
   const extra = got.filter(x => x && !ids.includes(x.id)).map(x => x.id);
   if (extra.length) throw new Error(`素材に無い場面があります: ${extra.join(', ')}`);
   const sm = script.summary || {};
-  return { format: SCRIPT_FORMAT, id: pkg.id, title: clampStr(script.title, 20), intro: strList(script.intro, 2, 120), scenes, summary: { points: strList(sm.points, 3, 24), narration: strList(sm.narration, 2, 120) } };
+  const noNoda = t => String(t).includes('のだ');
+  const all = [...strList(script.intro, 2, 120), ...scenes.flatMap(x => [...x.narration, ...x.take]), ...strList(sm.narration, 2, 120)];
+  if (!draft && all.some(noNoda)) throw new Error('語尾の「のだ」は使わない決まりです（D119）。「〜だね」「〜してる」などに直してください');
+  return { format: SCRIPT_FORMAT, id: pkg.id, draft: !!draft, intro: strList(script.intro, 2, 120), scenes, summary: { points: strList(sm.points, 3, 20), narration: strList(sm.narration, 2, 120) } };
 }
 
-// 台本が無いときの台本（ずんだもんの口調。見立ては assess.key ごとの言い方）
+// 台本が無いときの下書き（--draft。映像を見ていない確かめ用。ため口で、語尾に「のだ」は付けない。見立ては assess.key ごとの言い方）
 const say = a => String(a || '').replace('v', '対');
 const secJa = t => { const s = Math.max(0, Math.round(t)); return s >= 60 ? `${Math.floor(s / 60)}分${s % 60 ? `${s % 60}秒` : ''}` : `${s}秒`; };
 const WHO_ZUN = { 'あなた': 'キミが落ちて', '味方': '味方が落ちて', '敵（あなたのキル）': 'キミが倒して', '敵': '敵が落ちて' };
 const RULE_SHORT = { ガチエリア: 'エリア', ガチヤグラ: 'ヤグラ', ガチホコバトル: 'ホコ', ガチアサリ: 'アサリ', ナワバリバトル: 'ナワバリ' };
-const zunMe = me => me.deaths.length ? `キミはその間の${secJa(me.deaths[0])}に落ちてるのだ。` : me.down_at_start ? 'キミはこのとき復活待ちだったのだ。'
-  : me.kills.length ? `キミもその間に${me.kills.length}人倒してるのだ。` : 'キミは倒しも落ちもしてないから、どこで何をしてたかは録画で見てほしいのだ。';
+const zunMe = me => me.deaths.length ? `キミはその間の${secJa(me.deaths[0])}に落ちてるね。` : me.down_at_start ? 'キミはこのとき復活待ちだった。'
+  : me.kills.length ? `キミもその間に${me.kills.length}人倒してるね。` : 'キミは倒しも落ちもしてないから、どこで何をしてたかは録画で見てみよう。';
 const ZUN_TAKE = {
-  big_adv_dakai_miss: s => [`打開の途中で${say(s.facts.situation.alive)}まで有利を作ったのに、カウントを取り返せてないのだ。2人差は戦力で約4倍だから、ここは一気に前に出て打開しきる場面なのだ。`, zunMe(s.facts.situation.me)],
-  big_adv_miss: s => [`${say(s.facts.situation.alive)}の大きな有利があったのに、カウントにつながってないのだ。相手が戻る前に目標に向かいたかったのだ。`, zunMe(s.facts.situation.me)],
-  big_adv_conv: s => [`${say(s.facts.situation.alive)}の有利を作って、そのままカウントを${s.facts.situation.gain}進めてるのだ。有利をちゃんと目標に変えられてるのだ！`],
-  big_adv: s => [`${say(s.facts.situation.alive)}の大きな有利ができてるのだ。`, zunMe(s.facts.situation.me)],
-  last_alive_down: s => [`味方が全員落ちて、キミ1人になったのだ。そのあとキミも落ちて全滅なのだ。`, '1人残ったら、倒しに行くより下がるか隠れて、味方の復活を待つ方が押し込まれずに済むのだ。どこにいたかは録画で見てほしいのだ。'],
-  last_alive_ok: s => ['味方が全員落ちてキミ1人になったけど、ちゃんと生き残ってるのだ。全滅しなかったのは大きいのだ！'],
-  kanmon_lost: s => [`相手のヤグラがカンモンに着いてから${Math.round(s.facts.situation.sec)}秒で突破されたのだ。カンモンで止まってる間が、乗ってる人を落とすいちばんのチャンスなのだ。`, zunMe(s.facts.situation.me)],
-  kanmon_break: s => [`カンモンを${Math.round(s.facts.situation.sec)}秒で突破してるのだ！突破したカンモンではもう止まらないから、大きな前進なのだ。`],
-  outnumbered_death: s => [`落ちる前から${say(s.self.deaths[0].alive)}で、もう不利だったのだ。`, '人数不利は1人差でも戦力差がかなり大きいから、ここは下がって味方がそろうのを待つのが正解なのだ。'],
-  first_death_lead: () => ['カウントはリードしてたのだ。リード中は待って迎え撃てばいいから、ここで先に仕掛けて落ちるのはもったいないのだ。'],
-  first_death_dakai: () => ['打開は味方とそろって入るのが基本なのだ。先に落ちると3対4からの打開になって、かなり苦しいのだ。'],
-  wipe: s => [`短い間に味方が${s.facts.own_down}人落ちたのだ。`, 'まとめて落ちると押し込まれるから、誰か1人でも下がって生き残るのが大事なのだ。'],
-  first_death: () => ['4対4の1人目は重いのだ。復活まで約8.5秒は3対4だから、確実に勝てる撃ち合いじゃなければ避けたいのだ。'],
-  trade_up: s => [`${say(s.self.deaths[0].alive)}で有利だったのに相打ちなのだ。有利なときは1対1を受けずに、数で押せばよかったのだ。`],
-  absent: () => ['このときキミは復活待ちで、3人で受けることになったのだ。その前のデスがここで響いてるのだ。'],
-  heavy_death: s => [`落ちた直後にエリアを取られて、カウントを${s.facts.run.delta}進められたのだ。`, 'エリアの手前で落ちると重いのだ。どこで落ちたかは録画で見てほしいのだ。'],
-  enemy_tower: s => [`ヤグラを${s.facts.run.delta}も進められたのだ。乗ってる人を早く落として止めたかったのだ。`],
-  enemy_area: s => [`1回で${s.facts.run.delta}カウント取られたのだ。確保されたら、まずエリアを塗り返して止めるのが先なのだ。`],
-  enemy_rain: s => [`1回の進軍で${s.facts.run.delta}進められたのだ。ホコを持ってる人を早く落とせば、ここまで進まないのだ。`],
-  lost_number: () => ['ここで人数差をつけられて、流れが相手に行ったのだ。不利なときは下がって立て直すのだ。'],
-  first_kill_conv: s => ['4対4から先に倒して人数有利を作って、そのままカウントを取り切ってるのだ。', `有利な約8.5秒をちゃんと目標に使えてる、いい形なのだ！`],
-  first_kill: () => ['4対4から先に倒したのはナイスなのだ！', 'この有利をカウントにつなげられると、もっと強いのだ。'],
-  trade_down: s => [`${say(s.self.deaths[0].alive)}の不利なところで相打ちにして、差を広げさせてないのだ。地味だけど大事なのだ。`],
-  dakai_ok: s => [`押し込まれてたところから、敵を${s.facts.enemy_down}人落として取り返してるのだ。そろって入れた打開なのだ！`],
-  kill_conv: s => [`倒して有利を広げて、カウントを${s.facts.run.delta}進めてるのだ。人数有利を目標に変えられてるのだ！`],
-  enemy_wipe: s => [`短い間に敵を${s.facts.enemy_down}人まとめて落としてるのだ。まとめて倒すと長く有利でいられるのだ。`],
-  gain_number: () => ['人数差をつけて流れを持ってきたのだ。有利になったら、すぐ目標に向かうのだ。']
+  big_adv_dakai_miss: s => [`打開の途中で${say(s.facts.situation.alive)}まで有利を作ったのに、カウントを取り返せてないね。2人差は戦力で約4倍だから、ここは一気に前に出て打開しきる場面だね。`, zunMe(s.facts.situation.me)],
+  big_adv_miss: s => [`${say(s.facts.situation.alive)}の大きな有利があったのに、カウントにつながってないね。相手が戻る前に目標に向かいたかった。`, zunMe(s.facts.situation.me)],
+  big_adv_conv: s => [`${say(s.facts.situation.alive)}の有利を作って、そのままカウントを${s.facts.situation.gain}進めてるね。有利をちゃんと目標に変えられてるね！`],
+  big_adv: s => [`${say(s.facts.situation.alive)}の大きな有利ができてるね。`, zunMe(s.facts.situation.me)],
+  last_alive_down: s => [`味方が全員落ちて、キミ1人になった。そのあとキミも落ちて全滅だね。`, '1人残ったら、倒しに行くより下がるか隠れて、味方の復活を待つ方が押し込まれずに済む。どこにいたかは録画で見てみよう。'],
+  last_alive_ok: s => ['味方が全員落ちてキミ1人になったけど、ちゃんと生き残ってるね。全滅しなかったのは大きい！'],
+  kanmon_lost: s => [`相手のヤグラがカンモンに着いてから${Math.round(s.facts.situation.sec)}秒で突破された。カンモンで止まってる間が、乗ってる人を落とすいちばんのチャンスだね。`, zunMe(s.facts.situation.me)],
+  kanmon_break: s => [`カンモンを${Math.round(s.facts.situation.sec)}秒で突破してるね！突破したカンモンではもう止まらないから、大きな前進だね。`],
+  outnumbered_death: s => [`落ちる前から${say(s.self.deaths[0].alive)}で、もう不利だった。`, '人数不利は1人差でも戦力差がかなり大きいから、ここは下がって味方がそろうのを待つのが正解だね。'],
+  first_death_lead: () => ['カウントはリードしてた。リード中は待って迎え撃てばいいから、ここで先に仕掛けて落ちるのはもったいないね。'],
+  first_death_dakai: () => ['打開は味方とそろって入るのが基本だね。先に落ちると3対4からの打開になって、かなり苦しい。'],
+  wipe: s => [`短い間に味方が${s.facts.own_down}人落ちた。`, 'まとめて落ちると押し込まれるから、誰か1人でも下がって生き残るのが大事だね。'],
+  first_death: () => ['4対4の1人目は重い。復活まで約8.5秒は3対4だから、確実に勝てる撃ち合いじゃなければ避けたい。'],
+  trade_up: s => [`${say(s.self.deaths[0].alive)}で有利だったのに相打ちだね。有利なときは1対1を受けずに、数で押せばよかった。`],
+  absent: () => ['このときキミは復活待ちで、3人で受けることになった。その前のデスがここで響いてるね。'],
+  heavy_death: s => [`落ちた直後にエリアを取られて、カウントを${s.facts.run.delta}進められた。`, 'エリアの手前で落ちると重い。どこで落ちたかは録画で見てみよう。'],
+  enemy_tower: s => [`ヤグラを${s.facts.run.delta}も進められた。乗ってる人を早く落として止めたかった。`],
+  enemy_area: s => [`1回で${s.facts.run.delta}カウント取られた。確保されたら、まずエリアを塗り返して止めるのが先だね。`],
+  enemy_rain: s => [`1回の進軍で${s.facts.run.delta}進められた。ホコを持ってる人を早く落とせば、ここまで進まないね。`],
+  lost_number: () => ['ここで人数差をつけられて、流れが相手に行った。不利なときは下がって立て直す。'],
+  first_kill_conv: s => ['4対4から先に倒して人数有利を作って、そのままカウントを取り切ってるね。', `有利な約8.5秒をちゃんと目標に使えてる、いい形だね！`],
+  first_kill: () => ['4対4から先に倒したのはナイスだね！', 'この有利をカウントにつなげられると、もっと強い。'],
+  trade_down: s => [`${say(s.self.deaths[0].alive)}の不利なところで相打ちにして、差を広げさせてないね。地味だけど大事だね。`],
+  dakai_ok: s => [`押し込まれてたところから、敵を${s.facts.enemy_down}人落として取り返してるね。そろって入れた打開だね！`],
+  kill_conv: s => [`倒して有利を広げて、カウントを${s.facts.run.delta}進めてるね。人数有利を目標に変えられてるね！`],
+  enemy_wipe: s => [`短い間に敵を${s.facts.enemy_down}人まとめて落としてるね。まとめて倒すと長く有利でいられる。`],
+  gain_number: () => ['人数差をつけて流れを持ってきた。有利になったら、すぐ目標に向かう。']
 };
 const ZUN_TELOP = {
   big_adv_dakai_miss: '有利のうちに打開しきる', big_adv_miss: '有利なら目標へ向かう', big_adv_conv: '有利をそのまま目標へ', big_adv: '有利なら前に出る',
@@ -195,40 +231,35 @@ const ZUN_TELOP = {
 };
 function zunWhat(s) {
   const f = s.facts, steps = (f.seq || []).filter(x => x.after), out = [];
-  if (steps.length >= 2 && f.alive_before) out.push(`${secJa(s.t)}、${say(f.alive_before)}から、${steps.slice(0, 4).map(x => `${WHO_ZUN[x.who]}${say(x.after)}`).join('、')}になったのだ。`);
-  else if (f.fight && f.net) out.push(`${secJa(s.t)}、${f.net > 0 ? `敵が${f.enemy_down}人` : `味方が${f.own_down}人`}落ちたのだ。`);
-  if (f.run) out.push(f.run.side === 'own' ? `そこからカウントを${f.run.delta}進めたのだ！` : `そのあと相手にカウントを${f.run.delta}進められたのだ。`);
+  if (steps.length >= 2 && f.alive_before) out.push(`${secJa(s.t)}、${say(f.alive_before)}から、${steps.slice(0, 4).map(x => `${WHO_ZUN[x.who]}${say(x.after)}`).join('、')}になった。`);
+  else if (f.fight && f.net) out.push(`${secJa(s.t)}、${f.net > 0 ? `敵が${f.enemy_down}人` : `味方が${f.own_down}人`}落ちた。`);
+  if (f.run) out.push(f.run.side === 'own' ? `そこからカウントを${f.run.delta}進めた！` : `そのあと相手にカウントを${f.run.delta}進められた。`);
   const sit = f.situation;
-  if (sit && sit.kind === 'kanmon') out.unshift(`${secJa(sit.reach_t)}、${sit.side === 'own' ? 'こっちの' : '相手の'}ヤグラがカンモン${sit.n}に着いたのだ。`);
-  if (sit && (sit.kind === 'last_alive' || sit.kind === 'big_adv') && !out.some(x => x.includes(say(sit.alive)))) out.unshift(`${secJa(sit.focus)}、${say(sit.alive)}になったのだ。`);
+  if (sit && sit.kind === 'kanmon') out.unshift(`${secJa(sit.reach_t)}、${sit.side === 'own' ? 'こっちの' : '相手の'}ヤグラがカンモン${sit.n}に着いた。`);
+  if (sit && (sit.kind === 'last_alive' || sit.kind === 'big_adv') && !out.some(x => x.includes(say(sit.alive)))) out.unshift(`${secJa(sit.focus)}、${say(sit.alive)}になった。`);
   if (sit) return out.slice(0, 2);
   const me = s.self || { deaths: [], kills: [] };
-  if (s.self_role === 'trigger_good') out.push('最初に倒したのはキミなのだ！');
-  else if (s.self_role === 'trigger_bad') out.push('4対4から最初に落ちたのはキミなのだ。');
-  else if (s.self_role === 'involved' && me.deaths.length) out.push(me.deaths[0].alive ? `キミは${say(me.deaths[0].alive)}のところで落ちてるのだ。` : 'キミもここで落ちてるのだ。');
-  else if (s.self_role === 'involved') out.push('キミも倒してるのだ。');
-  else if (s.self_role === 'absent') out.push('キミはこのとき復活待ちだったのだ。');
-  if (!out.length) out.push(s.dir === 'good' ? `${secJa(s.t)}、流れがこっちに来たのだ。` : `${secJa(s.t)}、流れが相手に行ったのだ。`);
+  if (s.self_role === 'trigger_good') out.push('最初に倒したのはキミだね！');
+  else if (s.self_role === 'trigger_bad') out.push('4対4から最初に落ちたのはキミだね。');
+  else if (s.self_role === 'involved' && me.deaths.length) out.push(me.deaths[0].alive ? `キミは${say(me.deaths[0].alive)}のところで落ちてるね。` : 'キミもここで落ちてるね。');
+  else if (s.self_role === 'involved') out.push('キミも倒してるね。');
+  else if (s.self_role === 'absent') out.push('キミはこのとき復活待ちだった。');
+  if (!out.length) out.push(s.dir === 'good' ? `${secJa(s.t)}、流れがこっちに来た。` : `${secJa(s.t)}、流れが相手に行った。`);
   return out.slice(0, 3);
 }
 export function defaultScript(pkg) {
   const m = pkg.match || {}, rs = RULE_SHORT[m.rule] || m.rule || '', n = pkg.scenes.length;
-  const bad = pkg.scenes.filter(s => s.dir === 'bad').length;
   const scenes = pkg.scenes.map(s => {
-    const a = s.assess || {}, vid = (a.basis || []).find(b => !b.startsWith('spec.')) || s.views[0];
-    const vname = (pkg.view_names || {})[vid] || '', row = ((pkg.knowledge || {}).views || {})[vid];
-    const spec = (a.basis || []).includes('spec.numbers') ? '／2人差で戦力は約4倍' : (a.basis || []).includes('spec.respawn') ? '／復活まで約8.5秒' : '';
-    // 根拠: 観点の「勝ちにつながる形」を短く（番号は出さない）
-    const form = row && row.good && row.good !== '—' ? row.good.split(/[。、]/)[0] : vname;
-    return { id: s.id, caption: clampStr(vname || (s.dir === 'good' ? '流れをつかんだ' : '流れを手放した'), 20), narration: zunWhat(s),
-      take: (ZUN_TAKE[a.key] || ZUN_TAKE[s.dir === 'good' ? 'gain_number' : 'lost_number'])(s), telop: ZUN_TELOP[a.key] || clampStr(a.next || '', 24), basis: clampStr(form ? `${form}${spec}` : '', 40) };
+    const a = s.assess || {};
+    return { id: s.id, seen: [], narration: zunWhat(s),
+      take: (ZUN_TAKE[a.key] || ZUN_TAKE[s.dir === 'good' ? 'gain_number' : 'lost_number'])(s), telop: clampStr(ZUN_TELOP[a.key] || a.next || '', 20) };
   });
-  const pts = [...new Set(pkg.scenes.map(s => s.assess && (ZUN_TELOP[s.assess.key] || s.assess.next)).filter(Boolean))].slice(0, 3);
+  const pts = [...new Set(scenes.map(s => s.telop).filter(Boolean))].slice(0, 3);
   return {
-    format: SCRIPT_FORMAT, id: pkg.id, title: clampStr(bad ? 'ここで流れが変わったのだ' : 'ここで流れをつかんだのだ', 20),
-    intro: [`${m.stage || ''}の${rs}、流れが動いたところを${n}つ見るのだ！`],
+    format: SCRIPT_FORMAT, id: pkg.id, draft: true,
+    intro: [`${m.stage || ''}の${rs}、流れが動いたところを${n}つ見ていこう！`],
     scenes,
-    summary: { points: pts.map(p => clampStr(p, 24)), narration: ['次の試合では、このどれかひとつだけ意識してみるのだ。じゃあまたなのだ！'] }
+    summary: { points: pts, narration: ['次の試合では、このどれかひとつだけ意識してみよう。じゃあまたね！'] }
   };
 }
 
@@ -396,16 +427,10 @@ function ass(font, events) {
   const G = '&H001F7D2E', Y = '&H004DE1FF', K = '&H00000000';
   return ['[Script Info]', 'ScriptType: v4.00+', 'PlayResX: 1280', 'PlayResY: 720', 'WrapStyle: 2', 'ScaledBorderAndShadow: yes', '',
     '[V4+ Styles]', 'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    st('Sub', 46, '&H00FFFFFF', G, '&H96000000', -1, 1, 5, 2, 2, 80, 80, 34),
-    st('ChipGood', 30, '&H00FFFFFF', '&H00449E2E', '&H00449E2E', -1, 3, 10, 0, 7, 34, 34, 30),
-    st('ChipBad', 30, '&H00FFFFFF', '&H003B3BD6', '&H003B3BD6', -1, 3, 10, 0, 7, 34, 34, 30),
-    st('ChipDark', 26, '&H00FFFFFF', '&H64000000', '&H64000000', -1, 3, 8, 0, 9, 34, 34, 30),
-    st('Here', 72, Y, K, '&H80000000', -1, 1, 6, 3, 5, 20, 20, 0),
-    st('Pop', 84, '&H00FFFFFF', G, '&H80000000', -1, 1, 8, 4, 5, 40, 40, 0),
-    st('Telop', 50, Y, K, '&H96000000', -1, 1, 5, 3, 8, 60, 60, 96),
-    st('Point', 44, '&H00FFFFFF', G, '&H80000000', -1, 1, 5, 2, 5, 40, 40, 0),
-    st('Basis', 28, '&H00F0F0F0', K, '&H80000000', -1, 1, 3, 1, 5, 34, 34, 0),
-    st('Credit', 22, '&H00DCDCDC', K, '&H80000000', 0, 1, 2, 1, 3, 16, 16, 10),
+    st('Sub', 40, '&H00FFFFFF', G, '&H96000000', -1, 1, 4, 1, 2, 40, 40, 14),
+    st('Telop', 40, Y, K, '&H96000000', -1, 1, 4, 1, 8, 40, 40, 0),
+    st('Point', 40, '&H00FFFFFF', G, '&H80000000', -1, 1, 5, 2, 5, 40, 40, 0),
+    st('Credit', 18, '&H00C8C8C8', K, '&H80000000', 0, 1, 1, 0, 9, 12, 12, 0),
     '', '[Events]', 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
     ...events.map(e => `Dialogue: ${e.layer ?? 0},${tc(e.s)},${tc(e.e)},${e.style},,0,0,${e.mv ?? 0},,${e.pos ? `{\\pos(${e.pos[0]},${e.pos[1]})}` : ''}${e.fx || ''}${esc(e.text)}`), ''].join('\n');
 }
@@ -433,13 +458,13 @@ async function ffmpeg(ff, args, cwd) {
 }
 
 /**
- * mp4 を作る。pkg は buildPackage、script は normalizeScript 済み（無ければ defaultScript）。
- * 作り（D118。スライドの表紙は使わない）:
- *   つかみ … いちばん大きい場面の映像を暗くして、ひとこと（title）がポンと出る。試合の情報は左上に小さく
- *   場面 … 映像に「ナイス！／ここ痛い…」の札と「ここ！」の印、何が起きたか（narration）を読む
- *         → きっかけの前後を 0.5 倍のスローでもう一度、見立て（take）を読み、テロップ（telop）と根拠（basis）を出す
- *   まとめ … 最後の場面の映像をぼかして、次に試すこと（points）がポンと出る
- *   読み上げのクレジット「VOICEVOX:ずんだもん」は全部の区間の右下に出す（VOICEVOX・ずんだもんの利用規約）
+ * mp4 を作る。pkg は buildPackage、script は normalizeScript 済み（--draft のときだけ defaultScript）。
+ * 画面の作り（D119）: ゲーム画面を 960×540 にして上に置き、下の 180px をセリフの帯にする（字幕がゲーム画面にかからない）。
+ *   帯の上の段 … こうすべきという指摘（telop）。帯の下の段 … セリフの字幕。右上の隅にクレジット「VOICEVOX:ずんだもん」
+ *   ゲーム画面には文字を重ねない（「ここ！」「根拠:」・札・題は出さない）。まとめだけ、ぼかした映像の上に指摘（points）を並べる
+ *   つかみ … いちばん大きい場面の映像（少し暗く）で intro を読む
+ *   場面 … 切り出しの映像で narration → きっかけの前後を 0.5 倍のスローで take（帯の上の段に telop）
+ *   まとめ … 最後の場面の映像をぼかして、points を並べ、summary.narration を読む
  * 返り値: { out, engine, credit, duration, warnings }
  */
 export async function render(r, pkg, script, opt = {}, log = () => {}) {
@@ -449,8 +474,8 @@ export async function render(r, pkg, script, opt = {}, log = () => {}) {
   const ff = o.ffmpeg || findFfmpeg(o.exportDir), caps = await ffmpegCaps(ff);
   if (!caps.subs) warn('この ffmpeg は字幕（libass）に対応していないので、字幕なしで作ります');
   const font = o.font || (process.platform === 'win32' ? 'Meiryo' : 'Noto Sans CJK JP');
-  const W = o.width, H = o.height, FPS = o.fps;
-  const vfit = `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${FPS}`;
+  const W = o.width, H = o.height, FPS = o.fps, GW = Math.round(W * 0.75 / 2) * 2, GH = Math.round(H * 0.75 / 2) * 2, BAND = H - GH;
+  const vscale = `scale=${GW}:${GH}:force_original_aspect_ratio=decrease,setsar=1`, vpad = `pad=${W}:${H}:(ow-iw)/2:0:color=0x101418,fps=${FPS}`;
   const AF = 'aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo';
   const enc = [...caps.venc, '-pix_fmt', 'yuv420p', '-r', String(FPS), '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2'];
   const LEAD = 0.5, dim = 'colorchannelmixer=rr=0.55:gg=0.55:bb=0.55';
@@ -461,13 +486,13 @@ export async function render(r, pkg, script, opt = {}, log = () => {}) {
   const syn = await synthesize(flat, wd, o, log); let k = 0;
   const voiced = blocks.map(b => joinWavs(b.filter(Boolean).map(() => syn.wavs[k++]), 0.25));
   const credit = syn.credit;
+  if (script.draft) warn('映像を見ていない下書きの台本で作りました（--draft。確かめ用）');
   if (syn.engine !== 'voicevox') warn(syn.engine === 'none' ? '読み上げなし（字幕だけ）で作りました' : 'ずんだもんではなく Windows の声で作りました（確かめ用）');
 
   const segs = [], audioIn = await hasAudio(ff, r.video.path), m = pkg.match, last = (o.gameVolume ?? 0.3);
-  const result = m.result === 'WIN' ? '勝ち' : m.result === 'LOSE' ? '負け' : '';
-  const chip = [m.rule, m.stage, result].filter(Boolean).join('・');
-  const subsOf = (parts, texts, at = LEAD) => parts.map((p, i) => ({ s: at + p.start, e: at + p.start + p.dur + 0.2, style: 'Sub', text: wrapJa(texts[i], 22), fx: FADE }));
-  const cred = D => (credit ? [{ s: 0, e: D, style: 'Credit', text: credit, layer: 2 }] : []);
+  const subsOf = (parts, texts, at = LEAD) => parts.map((p, i) => ({ s: at + p.start, e: at + p.start + p.dur + 0.2, style: 'Sub', text: wrapJa(texts[i], 28), fx: FADE }));
+  const cred = D => (credit ? [{ s: 0, e: D, style: 'Credit', text: credit, pos: [W - 12, GH + 6], layer: 2 }] : []);
+  const telopAt = [W / 2, GH + 12];
   const sf = name => (caps.subs ? `,subtitles=f=${name}` : '');
   const at = t => Math.max(0, r.video.battle_start_pos + t);
   const gameA = vol => (audioIn ? `[0:a]${AF},volume=${vol},apad[ga]` : `anullsrc=r=48000:cl=stereo[ga]`);
@@ -477,49 +502,37 @@ export async function render(r, pkg, script, opt = {}, log = () => {}) {
   const clipSeg = async (name, src, len, D, vf, vol) => {
     const pad = Math.max(0, D - len) + 0.2;
     await ffmpeg(ff, ['-ss', src.toFixed(2), '-t', len.toFixed(2), '-i', r.video.path, '-i', `${name}.wav`,
-      '-filter_complex', `[0:v]${vfit}${vf ? ',' + vf : ''},tpad=stop_mode=clone:stop_duration=${pad.toFixed(2)}${sf(`${name}.ass`)}[v];${gameA(vol)};${mixA}`,
+      '-filter_complex', `[0:v]${vscale}${vf ? ',' + vf : ''},${vpad},tpad=stop_mode=clone:stop_duration=${pad.toFixed(2)}${sf(`${name}.ass`)}[v];${gameA(vol)};${mixA}`,
       '-map', '[v]', '-map', '[a]', ...enc, '-t', D.toFixed(2), `${name}.mp4`], wd);
     segs.push({ file: `${name}.mp4`, dur: D });
   };
   const trigOf = ps => (ps.trigger ? ps.trigger.t : ps.t);
 
-  // 1) つかみ: いちばん大きい場面の映像（暗く）＋ひとこと
+  // 1) つかみ: いちばん大きい場面の映像（少し暗く）で intro を読む
   { const top = [...pkg.scenes].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0], v = voiced[0];
     const D = Math.max(3.2, LEAD + v.dur + 0.5), src = at(trigOf(top) - 1.5);
-    write('seg0', v, [
-      { s: 0.15, e: D, style: 'Pop', text: script.title || 'ここで流れが変わったのだ', pos: [W / 2, H / 2 - 70], fx: POP, layer: 1 },
-      { s: 0, e: D, style: 'ChipDark', text: chip, pos: [34, 30], fx: '{\\an7}' },
-      ...subsOf(v.parts, script.intro.filter(Boolean)), ...cred(D)]);
+    write('seg0', v, [...subsOf(v.parts, script.intro.filter(Boolean)), ...cred(D)]);
     await clipSeg('seg0', src, Math.min(D, 6), D, dim, last * 0.6); log(`つかみ ${D.toFixed(1)} 秒`); }
 
-  // 2) 場面: 映像＋起きたこと → スローで見立て
+  // 2) 場面: 映像＋起きたこと → スローで見立て（帯の上の段に指摘）
   for (let i = 0; i < script.scenes.length; i++) {
-    const sc = script.scenes[i], ps = pkg.scenes.find(s => s.id === sc.id), n = i + 1, N = script.scenes.length;
-    const vA = voiced[1 + 2 * i], vB = voiced[2 + 2 * i], good = ps.dir === 'good';
+    const sc = script.scenes[i], ps = pkg.scenes.find(s => s.id === sc.id), n = i + 1;
+    const vA = voiced[1 + 2 * i], vB = voiced[2 + 2 * i];
     const clipLen = ps.clip[1] - ps.clip[0], D = Math.max(clipLen, LEAD + vA.dur + 0.6);
-    const ev = [{ s: 0, e: D, style: good ? 'ChipGood' : 'ChipBad', text: `${good ? 'ナイス！' : 'ここ痛い…'}  ${n}/${N}  ${sc.caption}` }, ...subsOf(vA.parts, sc.narration), ...cred(D)];
-    const tr = trigOf(ps) - ps.clip[0];
-    if (ps.trigger && tr >= 0 && tr < clipLen) ev.push({ s: Math.max(0, tr - 0.3), e: tr + 2.2, style: 'Here', text: 'ここ！', pos: [W / 2, 190], fx: POP, layer: 1 });
-    write(`seg${n}a`, vA, ev);
+    write(`seg${n}a`, vA, [...subsOf(vA.parts, sc.narration), ...cred(D)]);
     await clipSeg(`seg${n}a`, at(ps.clip[0]), clipLen, D, null, last); log(`場面 ${n}（${sc.id}）${D.toFixed(1)} 秒`);
     if (!(sc.take && sc.take.length)) continue;
-    // スロー: きっかけの 2.5 秒前〜1.5 秒後を 0.5 倍（8 秒）。ゲームの音は消す
-    const s0 = Math.max(0, trigOf(ps) - 2.5), srcLen = 4, slow = srcLen * 2, DB = Math.max(slow, LEAD + vB.dur + 0.6);
-    const evB = [{ s: 0, e: DB, style: 'ChipDark', text: 'スロー', fx: '{\\an9}' },
-      ...(sc.telop ? [{ s: 0.3, e: DB, style: 'Telop', text: sc.telop, pos: [W / 2, 470], fx: '{\\an2}' + POP, layer: 1 }] : []),
-      ...(sc.basis ? [{ s: 0.6, e: DB, style: 'Basis', text: `根拠: ${sc.basis}`, pos: [W / 2, 484], fx: '{\\an8\\fad(200,0)}' }] : []),
-      ...subsOf(vB.parts, sc.take), ...cred(DB)];
-    const trB = (trigOf(ps) - s0) * 2;
-    if (ps.trigger) evB.push({ s: Math.max(0, trB - 0.4), e: trB + 2.0, style: 'Here', text: 'ここ！', pos: [W / 2, 250], fx: POP, layer: 1 });
-    write(`seg${n}b`, vB, evB);
+    // スロー: きっかけの 2.5 秒前から 0.5 倍。読み上げが長ければ、その分だけ元の映像を長く使う（止まった絵にしない。D119）。ゲームの音は消す
+    const DB = Math.max(8, LEAD + vB.dur + 0.6), srcLen = Math.min(DB / 2 + 0.2, 14), s0 = Math.max(0, trigOf(ps) - Math.min(2.5, srcLen / 2));
+    write(`seg${n}b`, vB, [...(sc.telop ? [{ s: 0.3, e: DB, style: 'Telop', text: sc.telop, pos: telopAt, fx: '{\\an8}' + FADE, layer: 1 }] : []),
+      ...subsOf(vB.parts, sc.take), ...cred(DB)]);
     await clipSeg(`seg${n}b`, at(s0), srcLen, DB, `setpts=2*PTS,fps=${FPS}`, 0); log(`場面 ${n} のスロー ${DB.toFixed(1)} 秒`);
   }
 
-  // 3) まとめ: 最後の場面の映像をぼかして、次に試すことがポンと出る
+  // 3) まとめ: 最後の場面の映像をぼかして、こうすべきという指摘を並べる
   { const v = voiced[voiced.length - 1], ps = pkg.scenes.find(s => s.id === script.scenes[script.scenes.length - 1].id), pts = script.summary.points;
-    const D = Math.max(4.5, LEAD + v.dur + 1.0, 1.2 + 0.6 * pts.length + 2);
-    const ev = [{ s: 0.1, e: D, style: 'Pop', text: 'まとめなのだ！', pos: [W / 2, 130], fx: POP, layer: 1 },
-      ...pts.map((p, i) => ({ s: 0.8 + 0.6 * i, e: D, style: 'Point', text: `${i + 1}. ${p}`, pos: [W / 2, 250 + 86 * i], fx: POP, layer: 1 })),
+    const D = Math.max(4.5, LEAD + v.dur + 1.0, 1.2 + 0.6 * pts.length + 2), top = GH / 2 - (pts.length - 1) * 40;
+    const ev = [...pts.map((p, i) => ({ s: 0.5 + 0.6 * i, e: D, style: 'Point', text: p, pos: [W / 2, top + 80 * i], fx: POP, layer: 1 })),
       ...subsOf(v.parts, script.summary.narration), ...cred(D)];
     write('segz', v, ev);
     await clipSeg('segz', at(Math.max(ps.clip[0], ps.clip[1] - 3)), 3, D, [caps.blur, dim].filter(Boolean).join(','), 0); log(`まとめ ${D.toFixed(1)} 秒`); }
@@ -559,12 +572,15 @@ async function main() {
   const records = loadRecords(dir);
   if (a.pick) { console.log(JSON.stringify(await candidates(records, { limit: +a.limit || 20, top: +a.top || 5 }), null, 1)); return; }
   const r = await resolveRecord(records, a.id), pkg = await buildPackage(r), wd = workDirOf(r.id, dir);
-  fs.mkdirSync(wd, { recursive: true }); fs.writeFileSync(path.join(wd, 'package.json'), JSON.stringify(pkg, null, 1));
+  fs.mkdirSync(wd, { recursive: true });
+  if (a.package) await withSheets(r, pkg, { exportDir: dir, workDir: wd, ffmpeg: a.ffmpeg });
+  fs.writeFileSync(path.join(wd, 'package.json'), JSON.stringify(pkg, null, 1));
   if (a.package) { console.log(JSON.stringify(pkg, null, 1)); return; }
   if (pkg.scenes.length < 2) throw new Error('この試合では流れが変わった場面が 2 つ見つかりませんでした');
   const sp = a.script || (fs.existsSync(path.join(wd, 'script.json')) ? path.join(wd, 'script.json') : null);
-  const script = sp ? normalizeScript(JSON.parse(fs.readFileSync(sp, 'utf8')), pkg) : defaultScript(pkg);
-  log(`試合 ${r.id}（${r.rule} ${r.stage}）、台本: ${sp || '見立てから作った台本'}`);
+  if (!sp && !a.draft) throw new Error('台本（script.json）がありません。--package で素材とコマの一覧を作り、Claude に映像を見て台本を書いてもらってください（映像を見ない確かめ用は --draft）');
+  const script = sp ? normalizeScript(JSON.parse(fs.readFileSync(sp, 'utf8')), pkg, { draft: !!a.draft }) : defaultScript(pkg);
+  log(`試合 ${r.id}（${r.rule} ${r.stage}）、台本: ${sp || '見立ての下書き（映像を見ていない）'}`);
   writeStatus(r.id, dir, { state: 'rendering', started: new Date().toISOString(), pid: process.pid });
   try {
     const res = await render(r, pkg, script, { exportDir: dir, workDir: wd, out: a.out, tts: a.tts, voicevox: a.voicevox, voicevoxPath: a['voicevox-path'], font: a.font, ffmpeg: a.ffmpeg }, log);

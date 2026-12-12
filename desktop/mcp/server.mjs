@@ -1,6 +1,6 @@
 // InkGraph AI 連携: MCP サーバー（stdio・依存ゼロ）。アプリが書き出した records.json を読み、Claude / Gemini CLI などに試合の要約を渡す。読み取り専用。
 // b22: 録画のあるこの PC 上では、録画のパス・指定した秒のコマ（画像）・検出の根拠・人の訂正（訂正前/後）も返す。コマは同梱の ffmpeg で 1 枚ずつ取り出す（動画全体は渡さない）。
-// D117・D118: 解説動画の流れ（list_explain_candidates・get_explain_package・save_explain_script・make_explain_video）。書くのは ai-export/explain/<試合ID>/ の台本と、録画の隣の「解説」フォルダの mp4 だけ。
+// D117〜D119: 解説動画の流れ（list_explain_candidates・get_explain_package・save_explain_script・make_explain_video）。書くのは ai-export/explain/<試合ID>/ の台本と、録画の隣の「解説」フォルダの mp4 だけ。
 // stdout には JSON-RPC だけを書く（ログは stderr）。
 import fs from 'node:fs';
 import os from 'node:os';
@@ -270,24 +270,24 @@ const TOOLS = [
   },
   {
     name: 'get_explain_package',
-    description: '解説動画の素材（試合の情報と、動画に使う場面 2〜3 個: 向き・きっかけ・自分の関わり方・事実 facts・見立て assess（資料の観点に照らした意見・次に試すこと・根拠）・切り出し範囲 clip・コマで確かめる時刻 look）と、見立ての根拠になる資料の行（knowledge）、台本の書き方を返す。千〜2 千字。この素材で、ずんだもんの口調の台本（起きたこと＋意見と根拠）を書き、save_explain_script で保存する。位置や何をしていたかを言うときは get_frames に look の時刻を渡して確かめる（全部の場面では見ない）。動画を作り始めた後は、作成の状態（video）も返す。',
+    description: '解説動画の素材を返す: 試合の情報、動画に使う場面 2〜3 個（向き・きっかけ・事実 facts・見立ての下書き assess・切り出し範囲 clip）、見立ての根拠になる資料の行（knowledge）、台本の書き方、そして場面ごとのコマの一覧の画像（切り出し範囲を 12 等分、4×3）。facts と assess は録画を見ずに数字から作った下書きで、ずれることがある。必ずコマの一覧を見て（細かいところは get_frames）、映像で確かめたことを台本の seen に書き、映像を正として台本を書いて save_explain_script で保存する。動画を作り始めた後は、作成の状態（video）も返す。',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: '試合の id（list_explain_candidates から）' } }, required: ['id'], additionalProperties: false }
   },
   {
     name: 'save_explain_script',
-    description: '解説動画の台本を保存する（ai-export/explain/<試合ID>/script.json）。形は get_explain_package の script_guide のとおり。場面の id が素材とそろわない・文が空などは、理由つきのエラーで保存しない。保存したら make_explain_video で動画にする。',
+    description: '解説動画の台本を保存する（ai-export/explain/<試合ID>/script.json）。形は get_explain_package の script_guide のとおり。場面ごとの seen（映像で確かめたこと）が空・場面の id が素材とそろわない・語尾に「のだ」があるなどは、理由つきのエラーで保存しない。保存したら make_explain_video で動画にする。',
     inputSchema: {
       type: 'object',
       properties: {
         id: { type: 'string', description: '試合の id' },
-        script: { type: 'object', description: '{ title, intro:[文], scenes:[{ id, caption, narration:[文] }], summary:{ points:[…], narration:[文] } }' }
+        script: { type: 'object', description: '{ intro:[文], scenes:[{ id, seen:[映像で確かめたこと], narration:[文], take:[文], telop, skip? }], summary:{ points:[…], narration:[文] } }' }
       },
       required: ['id', 'script'], additionalProperties: false
     }
   },
   {
     name: 'make_explain_video',
-    description: '解説動画（mp4）を、この PC で作り始める。保存した台本があればそれを、無ければ見立てから作った台本を読み上げる。読み上げはずんだもん（VOICEVOX）。VOICEVOX が起動していなければ入っているエンジンを起動し、入っていなければ失敗する（video.error に公式サイトの案内が出る）。作成は裏で進み（1〜2 分）、すぐ戻る。できたかどうかと出力先は get_explain_package の video で確かめる。出力先は録画と同じフォルダの「解説」フォルダ。',
+    description: '解説動画（mp4）を、この PC で作り始める。save_explain_script で保存した台本が要る（映像を見て書いた台本だけで作る）。読み上げはずんだもん（VOICEVOX）。VOICEVOX が起動していなければ入っているエンジンを起動し、入っていなければ失敗する（video.error に公式サイトの案内が出る）。作成は裏で進み（1〜2 分）、すぐ戻る。できたかどうかと出力先は get_explain_package の video で確かめる。出力先は録画と同じフォルダの「解説」フォルダ。',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: '試合の id' }, tts: { type: 'string', enum: ['voicevox', 'sapi', 'none'], description: '読み上げ。既定 voicevox（ずんだもん）。sapi・none は確かめ用' } }, required: ['id'], additionalProperties: false }
   }
 ];
@@ -303,9 +303,14 @@ async function explainTool(name, args) {
   const r = needRecord(args.id), wd = ex.workDirOf(r.id, dir);
   if (name === 'get_explain_package') {
     const pkg = await ex.buildPackage(r);
+    if (ex.hasVideo(r)) await ex.withSheets(r, pkg, { exportDir: dir, workDir: wd, ffmpeg: findFfmpeg() });
     let st = ex.readStatus(r.id, dir);
     if (st && st.state === 'rendering' && st.pid && !pidAlive(st.pid)) st = { ...st, state: 'failed', error: '作成の途中で止まりました（ログ: render.log）' };
-    return text(pretty({ ...pkg, video_file: ex.hasVideo(r) ? r.video.path : null, script_saved: fs.existsSync(path.join(wd, 'script.json')), video: st, script_guide: ex.SCRIPT_GUIDE }));
+    const content = [{ type: 'text', text: pretty({ ...pkg, video_file: ex.hasVideo(r) ? r.video.path : null, script_saved: fs.existsSync(path.join(wd, 'script.json')), video: st, script_guide: ex.SCRIPT_GUIDE }) }];
+    for (const s of pkg.scenes) if (s.sheet) {
+      try { content.push({ type: 'text', text: `場面 ${s.id} のコマの一覧（${s.sheet.layout}。時刻: ${s.sheet.times.join(', ')} 秒）` }, { type: 'image', data: fs.readFileSync(s.sheet.file).toString('base64'), mimeType: 'image/jpeg' }); } catch { /* 読めなければ文字だけ */ }
+    }
+    return { content };
   }
   if (name === 'save_explain_script') {
     const pkg = await ex.buildPackage(r);
@@ -316,6 +321,7 @@ async function explainTool(name, args) {
   }
   if (name === 'make_explain_video') {
     if (!ex.hasVideo(r)) return fail(videoState(r).reason || 'この試合の録画が見つかりません');
+    if (!fs.existsSync(path.join(wd, 'script.json'))) return fail('台本がありません。get_explain_package でコマの一覧を見て、映像で確かめたこと（seen）つきの台本を save_explain_script で保存してから作ってください');
     const st = ex.readStatus(r.id, dir);
     if (st && st.state === 'rendering' && st.pid && pidAlive(st.pid)) return text(pretty({ state: 'rendering', started: st.started, note: 'すでに作成中です。get_explain_package の video で確かめてください' }));
     fs.mkdirSync(wd, { recursive: true });
@@ -324,7 +330,7 @@ async function explainTool(name, args) {
     if (args.tts) a.push('--tts', String(args.tts));
     const p = spawn(process.execPath, a, { detached: true, windowsHide: true, stdio: ['ignore', fd, fd], env: process.env });
     p.unref(); fs.closeSync(fd);
-    return text(pretty({ state: 'started', pid: p.pid, script: fs.existsSync(path.join(wd, 'script.json')) ? '保存した台本' : '見立てから作った台本', log: logf, note: '1〜2 分かかります。できたら get_explain_package の video.state が done になり、video.out に mp4 の場所が出ます。' }));
+    return text(pretty({ state: 'started', pid: p.pid, script: '保存した台本', log: logf, note: '1〜2 分かかります。できたら get_explain_package の video.state が done になり、video.out に mp4 の場所が出ます。' }));
   }
   return null;
 }

@@ -216,11 +216,18 @@ try {
   await s5.call('initialize', { protocolVersion: '2024-11-05' });
   const lc = jsonOf(toolText(await s5.call('tools/call', { name: 'list_explain_candidates', arguments: {} })));
   check(lc.count === 1 && lc.candidates[0].id === 'x1' && lc.candidates[0].scenes.length === 2, '(41) list_explain_candidates: 録画のある試合だけ、場面 2 つ', JSON.stringify(lc).slice(0, 160));
-  const pk = jsonOf(toolText(await s5.call('tools/call', { name: 'get_explain_package', arguments: { id: 'x1' } })));
+  const pkRes = await s5.call('tools/call', { name: 'get_explain_package', arguments: { id: 'x1' } }), pk = jsonOf(toolText(pkRes));
+  if (hasFf) check(pkRes.result.content.filter(c => c.type === 'image').length === 2 && pk.scenes.every(s => s.sheet && s.sheet.times.length === 12), '(42b) get_explain_package: 場面ごとのコマの一覧（画像）を返す', JSON.stringify(pkRes.result.content.map(c => c.type)));
   check(pk.scenes.length === 2 && pk.scenes[0].dir === 'good' && pk.scenes[0].self_role === 'trigger_good' && pk.scenes[1].dir === 'bad' && pk.scenes[1].self_role === 'trigger_bad' && pk.scenes[1].views.includes('Z03') && pk.script_guide.includes('narration') && pk.video === null && pk.view_names.Z03, '(42) get_explain_package: 良い・悪いの場面、きっかけ、観点、台本の書き方', JSON.stringify(pk.scenes.map(x => [x.id, x.dir, x.self_role, x.views])));
   const bad = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { scenes: [{ id: 's1', narration: ['a'] }] } } });
   check(bad.result.isError === true && toolText(bad).includes('s2'), '(43) save_explain_script: 場面が足りない台本は保存しない', toolText(bad));
-  const script = { title: 'テスト', intro: ['はじめます。'], scenes: [{ id: 's1', caption: '先に倒した', narration: ['最初に敵を倒しました。'] }, { id: 's2', caption: '先に落ちた', narration: ['最初に落ちました。'] }], summary: { points: ['先に落ちない'], narration: ['おわり。'] } };
+  const noScript = await s5.call('tools/call', { name: 'make_explain_video', arguments: { id: 'x1', tts: 'none' } });
+  check(noScript.result.isError === true && toolText(noScript).includes('台本がありません'), '(43b) make_explain_video: 映像を見て書いた台本が無ければ作らない', toolText(noScript).slice(0, 60));
+  const unseen = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { intro: ['はじめ。'], scenes: [{ id: 's1', narration: ['a'] }, { id: 's2', narration: ['b'] }], summary: {} } } });
+  check(unseen.result.isError === true && toolText(unseen).includes('seen'), '(43c) save_explain_script: 映像で確かめたこと（seen）が無い台本は保存しない', toolText(unseen));
+  const noda = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { intro: ['見るのだ。'], scenes: [{ id: 's1', seen: ['40秒 敵を倒す'], narration: ['a'] }, { id: 's2', seen: ['2分 落ちる'], narration: ['b'] }], summary: {} } } });
+  check(noda.result.isError === true && toolText(noda).includes('のだ'), '(43d) save_explain_script: 語尾の「のだ」は保存しない', toolText(noda));
+  const script = { intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 自分が敵を倒す'], narration: ['先に敵を倒した。'], telop: '倒したら目標へ' }, { id: 's2', seen: ['2分 自分が落ちる'], narration: ['先に落ちた。'] }], summary: { points: ['先に落ちない'], narration: ['おわり。'] } };
   const ok = jsonOf(toolText(await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script } })));
   check(ok.scenes === 2 && ok.sentences === 4 && fs.existsSync(ok.saved), '(44) save_explain_script: 保存して文の数を返す', JSON.stringify(ok));
   const nv = await s5.call('tools/call', { name: 'make_explain_video', arguments: { id: 'x0' } });
@@ -229,7 +236,7 @@ try {
     const mk = jsonOf(toolText(await s5.call('tools/call', { name: 'make_explain_video', arguments: { id: 'x1', tts: 'none' } })));
     let st = null; for (let i = 0; i < 120; i++) { await new Promise(r => setTimeout(r, 500)); st = jsonOf(toolText(await s5.call('tools/call', { name: 'get_explain_package', arguments: { id: 'x1' } }))).video; if (st && st.state !== 'rendering') break; }
     check(mk.state === 'started' && st && st.state === 'done' && fs.existsSync(st.out) && st.out.includes('解説') && st.engine === 'none', '(46) make_explain_video: 裏で mp4 を作り、状態が done になる', JSON.stringify(st));
-    const left = fs.readdirSync(path.dirname(ok.saved)).filter(f => !/^(script|status|package)\.json$|^render\.log$/.test(f));
+    const left = fs.readdirSync(path.dirname(ok.saved)).filter(f => !/^(script|status|package)\.json$|^render\.log$|^frames$/.test(f));
     check(left.length === 0, '(46b) make_explain_video: 作業用のファイル（字幕・音声・一覧）を残さない', JSON.stringify(left));
   } else console.log('SKIP (46) ffmpeg が無いので動画は作らない');
 } catch (e) { check(false, '(例外5) ' + e.message, s5.stderr()); }
