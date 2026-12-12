@@ -337,7 +337,7 @@ export async function render(r, pkg, script, opt = {}, log = () => {}) {
   const out = o.out || defaultOut(r);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   await ffmpeg(ff, ['-f', 'concat', '-safe', '0', '-i', 'list.txt', '-c', 'copy', '-movflags', '+faststart', out], wd);
-  for (const f of fs.readdirSync(wd)) if (/^(seg\d+\.mp4|tts_\d+\.wav)$/.test(f)) { try { fs.unlinkSync(path.join(wd, f)); } catch { /* ignore */ } }
+  for (const f of fs.readdirSync(wd)) if (/^(seg\d+\.(mp4|ass)|n\d+\.wav|tts_\d+\.wav|tts_jobs\.json|tts_sapi\.ps1|list\.txt)$/.test(f)) { try { fs.unlinkSync(path.join(wd, f)); } catch { /* ignore */ } }
   return { out, engine: syn.engine, credit: credit || null, duration: Math.round(segs.reduce((a, s) => a + s.dur, 0) * 10) / 10, warnings };
 }
 /** 既定の出力先: 録画と同じフォルダの「解説」フォルダに、録画の名前＋_解説.mp4 */

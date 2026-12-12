@@ -1241,4 +1241,5 @@
 - MCP（`server.mjs` 0.4.0）: `list_explain_candidates`・`get_explain_package`・`save_explain_script`・`make_explain_video`。MCP はこれまで読むだけだったが、この 2 つだけ書く（台本の json と mp4）。動画は時間がかかるので別のプロセスで作り、すぐ返す。台本は場面 ID がパッケージと合うか・長さ（読み上げ 1 場面 5 文・120 字まで、字幕 30 字まで）を確かめて保存する。台本が無ければ定型文で作る。インストール版は `explain_video.mjs` と `turning_points.js` を `mcp/` に同梱する（extraResources）。
 - 解説の決まり: D113 と同じく、観察と問いにとどめ、位置・塗りなど取れていない情報で原因を断定しない。ステージ・ブキの名前は get_reference の辞書（D114・D115）に従う。
 - テスト: `web/tools/turning_points_check.mjs`（新規、(1)〜(13)）、`web/tools/ai_export_check.mjs`（(32a)・(32b)）、`desktop/mcp/server_check.mjs`（(41)〜(46)。(46) は ffmpeg で作った試しの録画から実際に mp4 を作る）。CI の names-check.yml に場面選びのテストを足した。
-- 未確認（Windows 実機）: 本物の録画と記録での場面の当たり外れ（`downs` は新しい版で書き出し直した後に入る）、同梱の ffmpeg（Windows 版）で字幕が出るか（フォントは Meiryo）、Windows の日本語の声で読み上げられるか、VOICEVOX での読み上げ、Claude Desktop から 4 つのツールが見えること。しきい値はすべて案。
+- 実機で確かめたこと（2026-12-12、Windows・インストール版 0.1.40 の書き出し。`downs` はまだ無いので自分のデス・キルでの代わりの選び方）: `--pick` で候補 5 試合、`--id best` でガチヤグラ・海女美術大学の勝ち試合から 96 秒の mp4。書き出し先と同梱 ffmpeg は自動で見つかった。字幕は Meiryo で日本語が出て、句読点で折り返した。読み上げは VOICEVOX が無いので Windows の音声合成（日本語）に切り替わった。場面 3 つ（良い 1・悪い 2）は、字幕の数字が記録と一致し、録画のその時刻にもキル・デスとヤグラの奪い合いが映っていた。作業フォルダに字幕・音声・一覧のファイルが残っていたので、消すようにした（server_check (46b)）。
+- 未確認: `downs` が入った記録での場面の当たり外れ（新しい版で書き出し直した後）、VOICEVOX での読み上げ、読み上げの聞きやすさ、Claude Desktop から 4 つのツールが見えること。しきい値はすべて案。

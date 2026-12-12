@@ -229,6 +229,8 @@ try {
     const mk = jsonOf(toolText(await s5.call('tools/call', { name: 'make_explain_video', arguments: { id: 'x1', tts: 'none' } })));
     let st = null; for (let i = 0; i < 120; i++) { await new Promise(r => setTimeout(r, 500)); st = jsonOf(toolText(await s5.call('tools/call', { name: 'get_explain_package', arguments: { id: 'x1' } }))).video; if (st && st.state !== 'rendering') break; }
     check(mk.state === 'started' && st && st.state === 'done' && fs.existsSync(st.out) && st.out.includes('解説') && st.engine === 'none', '(46) make_explain_video: 裏で mp4 を作り、状態が done になる', JSON.stringify(st));
+    const left = fs.readdirSync(path.dirname(ok.saved)).filter(f => !/^(script|status|package)\.json$|^render\.log$/.test(f));
+    check(left.length === 0, '(46b) make_explain_video: 作業用のファイル（字幕・音声・一覧）を残さない', JSON.stringify(left));
   } else console.log('SKIP (46) ffmpeg が無いので動画は作らない');
 } catch (e) { check(false, '(例外5) ' + e.message, s5.stderr()); }
 finally { s5.stop(); fs.rmSync(dir5, { recursive: true, force: true }); }
