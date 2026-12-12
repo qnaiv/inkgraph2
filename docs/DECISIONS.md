@@ -1205,7 +1205,7 @@
 - 背景: ヤグラのカンモンの表が 14 ステージしかないなど、ステージやブキの一部だけで資料や一覧を作ってしまうことが何度かあった。
 - 追加: `docs/knowledge/stages.md`（全 25 ステージ × エリア・ヤグラ・ホコ・アサリ。分からない値は「未確認」で残す）、`docs/knowledge/weapons.md`（全メインブキ 160 種とサブ・スペシャル、サブ 14・スペシャル 19 の一覧）。spec のヤグラの表は stages.md §3 に移した。
 - テスト: `web/tools/check_names.mjs`（`npm run check:names`）。REFERENCE・stages.md の各表・weapons.md・`stage_lib.js`・`core/weapons.js` を突き合わせ、足りない名前があれば失敗する。CI `.github/workflows/names-check.yml`。
-- コード: `core/weapons.js` に Ver.10.0.0 の 27 種を足した（check_names で見つかった不足）。スプラトゥーン2 の名前（N-ZAP83 など 5 種）は残したまま、注意として出す（消すかは未決定）。
+- コード: `core/weapons.js` に Ver.10.0.0 の 27 種を足した（check_names で見つかった不足）。スプラトゥーン2 の名前 5 種（N-ZAP83、プロモデラーPG、ボールドマーカー7、H3リールガンチェリー、モップリンカスタム）は、ユーザーの了承を得て消した（見本・ラベルには使われていなかった）。
 - MCP: `get_reference`（`topic` と `name`。name を含む表の行だけを返す）。インストール版は `docs/knowledge` を `mcp/knowledge` に同梱する（`desktop/package.json` の extraResources）。`server_check.mjs` に (R1)〜(R4) を足した。
 - Claude 向けの決まり: リポジトリ直下の `CLAUDE.md`（記憶で一覧を書かない・全件を並べる・check_names を通す・分析は get_reference）。
 - 未確認: バイガイ亭の大半とネギトロ炭鉱のヤグラ、いくつかのステージのカンモンの突破時の値、ホコのカウントの多く（stages.md の末尾に一覧）。インストール版で get_reference が資料を読めること（開発時の場所でだけ確認）。
