@@ -221,11 +221,12 @@ async function callTool(name, args = {}) {
       return text(pretty({ id: r.id, exists: st.ok, path: r.video.path, file: r.video.file, bytes_on_disk: st.ok ? st.size : null, battle_start_pos_sec: r.video.battle_start_pos, battle_sec: r.battle_sec, ffmpeg: findFfmpeg(), note: st.ok ? 'get_frames に、get_match と同じ「バトル開始からの秒」を渡すとコマを見られる' : st.reason }));
     }
     if (name === 'get_frames') {
-      const r = needRecord(args.id), st = videoState(r);
-      if (!st.ok) return fail(st.reason);
+      const r = needRecord(args.id);
       const times = Array.isArray(args.times) ? args.times.map(num) : [];
       if (!times.length || times.some(t => !Number.isFinite(t))) return fail('times に、見たい時刻（秒）の数値を 1 つ以上渡してください');
       if (times.length > MAX_FRAMES) return fail(`一度に取れるのは ${MAX_FRAMES} 枚までです（${times.length} 枚指定）`);
+      const st = videoState(r);
+      if (!st.ok) return fail(st.reason);
       const base = args.base === 'video' ? 'video' : 'battle', off = base === 'battle' ? num(st.v.battle_start_pos) : 0;
       if (!Number.isFinite(off)) return fail('この試合は録画の開始位置（t0）が分からないので、バトル開始からの秒では指定できません。base:"video" で録画の先頭からの秒を渡してください');
       const width = Math.max(160, Math.min(1280, Number.isFinite(+args.width) && args.width ? Math.floor(+args.width) : 640));
