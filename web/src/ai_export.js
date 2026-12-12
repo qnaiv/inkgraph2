@@ -1,6 +1,6 @@
 // AI 連携: 試合 1 件を、AI に渡す「数値と時刻だけ」の record にする。画像・検出用の信号・録画の中身は含めない（録画は、この PC 上のパスと開始位置だけ。MCP の get_frames が必要なコマだけを取り出す）。DOM 非依存。
 import { effective, resultOf, matchOwner, specialStats, finalCount } from './analysis.js';
-import { fixState, diffOf } from './fix_pack.js';
+import { fixState, diffOf, safeId } from './fix_pack.js';
 import { aggregate } from './ai_summary.js';
 import { matchTags } from './match_tags.js';
 
@@ -56,14 +56,38 @@ export function toRecord(m) {
   };
 }
 
-/** 試合の一覧 → 書き出す物（records と summary）。他人の試合は records には残すが、集計では除かれる（owner:'other'） */
+// D116: 正解データ（回帰テスト用）。要修正パック（ZIP）の software.json と同じ、検出をやり直すのに要る項目だけ。録画のパス・静止画・アイコンは入れない
+export const TRUTH_SOFTWARE_KEYS = ['id', 'battle', 'cues', 'team_hue', 'result_screen', 'match_type', 'source'];
+const TRUTH_RESULT_FIELDS = ['result', 'mode', 'stage', 'match_type', 'ka', 'deaths', 'specials'];
+/**
+ * D116: 「修正済み」で、未確認の検出が 0 の試合だけを、正解データにする（regress_import.mjs が要修正パックから作るものと同じ形）。
+ *  software … 検出をやり直す材料（cues など）。truth.events … 人が確かめた後のデス・キル・スペシャルの時刻（解析時刻、✓ と見逃しの追加）。
+ *  truth.result … 人が直した後の結果画面の値（ルール・ステージなど。ステージ・ルール判定の物差し）。条件に合わなければ null
+ */
+export function truthOf(m) {
+  if (!m || !m.id || fixState(m) !== 'done' || !m.cues || !Array.isArray(m.battle)) return null;
+  const d = diffOf(m); if (d.unreviewed > 0) return null;
+  const software = {}; for (const k of TRUTH_SOFTWARE_KEYS) if (m[k] !== undefined) software[k] = m[k];
+  if (software.source) software.source = { height: software.source.height };
+  const events = [...d.confirmed, ...d.misses].map(e => ({ kind: e.kind, t: e.t })).sort((a, b) => a.t - b.t);
+  const r = resultOf(m), result = {}; for (const k of TRUTH_RESULT_FIELDS) result[k] = r[k] ?? null;
+  const count = k => events.filter(e => e.kind === k).length;
+  return {
+    id: m.id, file_id: safeId(m.id), created: m.created || null, fixed_at: (m.needs_fix && m.needs_fix.done && m.needs_fix.done.at) || null, battle_start: m.battle[0],
+    counts: { death: count('death'), kill: count('kill'), special: count('special') },
+    diff: { false_positives: d.false_positives.map(x => ({ kind: x.kind, t: x.t })), misses: d.misses.map(x => ({ kind: x.kind, t: x.t, from_candidate: x.from_candidate })), result_fixes: d.result_fixes.map(f => ({ field: f.field, software: f.software, human: f.human })) },
+    software, truth: { events, result }
+  };
+}
+/** 試合の一覧 → 書き出す物（records と summary、D116 から truths＝正解データも）。他人の試合は records には残すが、集計では除かれる（owner:'other'） */
 export function buildExport(matches, now = Date.now()) {
-  const records = []; let skipped = 0;
+  const records = [], truths = []; let skipped = 0;
   for (const m of Array.isArray(matches) ? matches : []) {
     if (!m || !m.id) continue;
     try { records.push(toRecord(m)); } catch { skipped++; } // 壊れた記録 1 件で書き出し全体を止めない
+    try { const t = truthOf(m); if (t) truths.push(t); } catch { /* 正解データにできない記録は飛ばす */ }
   }
   const summary = aggregate(records, { now });
   summary.quality.skipped_unreadable = skipped;
-  return { records, summary };
+  return { records, summary, truths };
 }

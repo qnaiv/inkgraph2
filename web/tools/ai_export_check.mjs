@@ -3,7 +3,11 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { wilson, rate, eligible, pickWindow, aggregate, stats, MIN_RELIABLE } from '../src/ai_summary.js';
-import { toRecord, buildExport } from '../src/ai_export.js';
+import { toRecord, buildExport, truthOf } from '../src/ai_export.js';
+import { detected } from '../src/analysis.js';
+import { safeId } from '../src/fix_pack.js';
+import { itemsFromExport, writeFixtures, truthDirOf } from './regress_import.mjs';
+import { createRequire } from 'node:module';
 
 let fails = 0; const check = (ok, name, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' - ' + extra : ''}`); if (!ok) fails++; };
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -92,4 +96,35 @@ const rpc = (srv, msg) => new Promise(res => { const want = msg.id; const on = d
   } finally { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
 }
 { const b = buildExport([mk(1), { id: 'broken', own_deaths: [{ start: 5, end: 6 }] }]); check(b.records.length === 1 && b.summary.quality.skipped_unreadable === 1, '(24) 壊れた記録は飛ばして書き出しを続ける', JSON.stringify(b.summary.quality.skipped_unreadable)); }
+// ---- D116: 正解データ（修正済みの試合だけ）→ ai-export/truth → 回帰テストの取り込み。要修正パック（ZIP）と同じ中身になること
+{ const { writeTruths } = createRequire(import.meta.url)('../../desktop/truth_store.js');
+  const FX = path.join(HERE, 'fixtures', 'regress', '2026_10_30T15_33_59_806Z_4');
+  const sw = JSON.parse(fs.readFileSync(path.join(FX, 'software.json'), 'utf8')), tr = JSON.parse(fs.readFileSync(path.join(FX, 'truth.json'), 'utf8'));
+  // 回帰テストの 1 試合を、アプリの保存形（検出＋人の ✓・✗・追加）に組み直す。最後のキルは「見逃しを人が足した」形にする
+  const ev = k => tr.events.filter(e => e.kind === k).map(e => e.t), kills = ev('kill'), added = kills.pop();
+  const m = { ...sw, squid_down: {}, created: '2026-10-30T15:33:59.806Z', recording: { path: 'C:/secret/video.mp4', t0: 1 }, stills: ['x'], source: { ...sw.source, owner: 'self', name: 'capture' },
+    own_deaths: [...ev('death'), sw.battle[0] + 5].map(t => ({ start: t, end: t + 3 })), own_kills: kills.map(t => ({ start: t, end: t + 1 })),
+    special: ev('special').map(t => ({ ready: t - 10, end: t, outcome: 'activated', activated_at: t })),
+    needs_fix: { at: 'x', reasons: ['count_mismatch'], done: { at: '2026-11-01T00:00:00.000Z' } }, review: { marks: {}, added: [{ kind: 'kill', t: added }], fix: { stage: 'チョウザメ造船' } } };
+  for (const e of detected(m)) m.review.marks[e.key] = e.kind === 'death' && e.t === sw.battle[0] + 5 ? 'wrong' : 'ok';
+  const t = truthOf(m);
+  check(t && t.file_id === '2026_10_30T15_33_59_806Z_4' && t.file_id === safeId(sw.id) && JSON.stringify(t.truth.events) === JSON.stringify(tr.events), '(25) truthOf: ✓ と人が足した見逃しが、正解の時刻になる（要修正パックと同じ）', t && `${t.truth.events.length} 件`);
+  check(t && t.diff.false_positives.length === 1 && t.diff.misses.length === 1 && t.counts.death === ev('death').length && t.truth.result.stage === 'チョウザメ造船' && t.diff.result_fixes[0].field === 'stage', '(26) truthOf: 誤検出・見逃し・回数・直した後の結果');
+  check(t && !JSON.stringify(t).includes('secret') && !('recording' in t.software) && !('stills' in t.software) && JSON.stringify(t.software.source) === '{"height":1080}', '(27) truthOf: 録画のパス・静止画・source の名前は入れない');
+  const un = JSON.parse(JSON.stringify(m)); delete un.review.marks[Object.keys(un.review.marks)[0]];
+  const todo = JSON.parse(JSON.stringify(m)); delete todo.needs_fix.done;
+  const nocue = JSON.parse(JSON.stringify(m)); delete nocue.cues;
+  check(truthOf(un) === null && truthOf(todo) === null && truthOf(nocue) === null && truthOf({ ...m, needs_fix: undefined }) === null, '(28) truthOf: 未確認あり・修正済みでない・cues 無し・要修正でない試合は null');
+  const b = buildExport([m, todo, mk(9)]);
+  check(b.truths.length === 1 && b.records.length === 3, '(29) buildExport: 正解データは修正済みの試合だけ', `${b.truths.length} / ${b.records.length} / skipped ${b.summary.quality.skipped_unreadable}`);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inkgraph-truth-')), out = fs.mkdtempSync(path.join(os.tmpdir(), 'inkgraph-fx-'));
+  try {
+    writeTruths(path.join(dir, 'truth'), b.truths);
+    const items = itemsFromExport(dir);
+    check(truthDirOf(dir) === path.join(dir, 'truth') && truthDirOf(path.join(dir, 'truth')) === path.join(dir, 'truth') && items.length === 1, '(30) regress_import --from-export: ai-export でも truth でも読める');
+    writeFixtures(items, out, { log: () => {} });
+    const sw2 = fs.readFileSync(path.join(out, items[0].id, 'software.json'), 'utf8'), tr2 = JSON.parse(fs.readFileSync(path.join(out, items[0].id, 'truth.json'), 'utf8'));
+    check(sw2 === JSON.stringify(sw) && JSON.stringify(tr2.events) === JSON.stringify(tr.events) && tr2.result.stage === 'チョウザメ造船', '(31) 書き出し→取り込みで、今の fixtures と同じ software.json・truth の時刻になる（ZIP 不要）');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(out, { recursive: true, force: true }); }
+}
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nALL PASSED'); process.exit(fails ? 1 : 0);

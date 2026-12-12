@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 let fails = 0;
 const check = (ok, name, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' - ' + extra : ''}`); if (!ok) fails++; };
@@ -47,7 +48,7 @@ try {
 
   const list = await s.call('tools/list');
   const names = (list.result.tools || []).map(t => t.name).sort().join(',');
-  check(names === 'get_analysis,get_corrections,get_frames,get_match,get_reference,get_summary,get_video,list_matches' && list.result.tools.every(t => t.inputSchema && t.inputSchema.type === 'object' && t.description.length > 20), '(4) tools/list: 8 つ・説明と入力スキーマ付き', names);
+  check(names === 'get_analysis,get_corrections,get_frames,get_match,get_reference,get_summary,get_truth,get_video,list_matches,list_truth' && list.result.tools.every(t => t.inputSchema && t.inputSchema.type === 'object' && t.description.length > 20), '(4) tools/list: 10 個・説明と入力スキーマ付き', names);
 
   const sum = await s.call('tools/call', { name: 'get_summary', arguments: {} });
   const sj = jsonOf(toolText(sum));
@@ -166,6 +167,39 @@ try {
   check(s3.lines.every(l => { try { JSON.parse(l); return true; } catch { return false; } }), '(33) 画像を返しても stdout は JSON-RPC だけ');
 } catch (e) { check(false, '(例外3) ' + e.message, s3.stderr()); }
 finally { s3.stop(); fs.rmSync(dir3, { recursive: true, force: true }); fs.rmSync(vdir, { recursive: true, force: true }); }
+
+// ---- D116: 正解データ（list_truth・get_truth）。アプリと同じ truth_store.js で書いたものを読む ----
+const { writeTruths } = createRequire(import.meta.url)('../truth_store.js');
+const truthOfFixture = (id, fileId, fixedAt, o = {}) => ({
+  id, file_id: fileId, created: iso(10), fixed_at: fixedAt, battle_start: 100,
+  counts: { death: 2, kill: 1, special: 1 },
+  diff: { false_positives: [{ kind: 'death', t: 150 }], misses: [{ kind: 'kill', t: 161.5, from_candidate: false }], result_fixes: [{ field: 'mode', software: 'ガチホコバトル', human: 'ガチヤグラ' }] },
+  software: { id, battle: [100, 400], cues: { v: 2, big: 'x'.repeat(5000) }, match_type: 'bankara_open', source: { height: 1080 } },
+  truth: { events: [{ kind: 'death', t: 140 }, { kind: 'kill', t: 161.5 }, { kind: 'special', t: 170 }, { kind: 'death', t: 220 }], result: { result: 'WIN', mode: 'ガチヤグラ', stage: 'チョウザメ造船', match_type: 'bankara_open', ka: 5, deaths: 2, specials: 1 } }, ...o
+});
+const dir4 = fs.mkdtempSync(path.join(os.tmpdir(), 'inkgraph-ai4-'));
+fs.writeFileSync(path.join(dir4, 'records.json'), JSON.stringify(RECORDS));
+const s4 = start(dir4);
+try {
+  await s4.call('initialize', { protocolVersion: '2025-06-18' });
+  const none = await s4.call('tools/call', { name: 'list_truth', arguments: {} });
+  check(none.result.isError === true && toolText(none).includes('修正済み'), '(34) list_truth: 正解データがまだ無いときは、作り方つきのエラー', toolText(none).slice(0, 80));
+  const tdir = path.join(dir4, 'truth'); fs.mkdirSync(tdir); fs.writeFileSync(path.join(tdir, 'old_gone.json'), '{}');
+  const w = writeTruths(tdir, [truthOfFixture('2026-12-01T10:00:00.000Z#1', '2026_12_01T10_00_00_000Z_1', '2026-12-02T00:00:00.000Z'), truthOfFixture('m-new', 'm_new', '2026-12-03T00:00:00.000Z', { truth: { events: [], result: { mode: 'ガチアサリ' } } }), { id: 'bad', file_id: '../x', software: {}, truth: { events: [] } }]);
+  check(w.count === 2 && w.skipped === 1 && w.removed === 1 && !fs.existsSync(path.join(tdir, 'old_gone.json')) && fs.existsSync(path.join(tdir, 'index.json')), '(35) writeTruths: 2 件を書き、不正なファイル名は飛ばし、一覧に無い古いファイルは消す', JSON.stringify(w));
+  const lt = jsonOf(toolText(await s4.call('tools/call', { name: 'list_truth', arguments: {} })));
+  check(lt.count === 2 && lt.matches[0].id === 'm-new' && lt.matches[1].counts.death === 2 && lt.matches[1].false_positives === 1 && lt.matches[1].result_fixes[0] === 'mode' && !('file' in lt.matches[0]) && !JSON.stringify(lt).includes('xxxx'), '(36) list_truth: 直した新しい順・回数と誤り数・cues は入れない', JSON.stringify(lt.matches.map(m => m.id)));
+  const lt2 = jsonOf(toolText(await s4.call('tools/call', { name: 'list_truth', arguments: { rule: 'ガチヤグラ' } })));
+  check(lt2.count === 1 && lt2.total === 2, '(37) list_truth: ルールで絞れる');
+  const gt = jsonOf(toolText(await s4.call('tools/call', { name: 'get_truth', arguments: { id: '2026-12-01T10:00:00.000Z#1' } })));
+  check(gt.events.length === 4 && gt.events[1].at === 61.5 && gt.events[1].t === 161.5 && gt.software_errors.false_positives[0].at === 50 && gt.truth_result.stage === 'チョウザメ造船' && gt.software_read.has_cues === true && !JSON.stringify(gt).includes('xxxx') && gt.file.endsWith('2026_12_01T10_00_00_000Z_1.json'), '(38) get_truth: バトル開始からの秒・正解の結果・誤り。cues は返さずファイルの場所', JSON.stringify(gt).slice(0, 160));
+  const gt2 = await s4.call('tools/call', { name: 'get_truth', arguments: { id: 'nope' } });
+  check(gt2.result.isError === true && toolText(gt2).includes('list_truth'), '(39) get_truth: 無い id は isError');
+  fs.writeFileSync(path.join(tdir, 'index.json'), JSON.stringify({ matches: [{ id: 'evil', file: '../records.json' }] }));
+  const gt3 = await s4.call('tools/call', { name: 'get_truth', arguments: { id: 'evil' } });
+  check(gt3.result.isError === true && toolText(gt3).includes('不正'), '(40) get_truth: 一覧のファイル名が truth フォルダの外を指していたら読まない');
+} catch (e) { check(false, '(例外4) ' + e.message, s4.stderr()); }
+finally { s4.stop(); fs.rmSync(dir4, { recursive: true, force: true }); }
 
 fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(empty, { recursive: true, force: true });
 if (fails) { console.log(`\n${fails} check(s) FAILED`); process.exit(1); }

@@ -6,6 +6,7 @@ const { spawn } = require('node:child_process');
 const path = require('node:path'), fs = require('node:fs'), { pathToFileURL } = require('node:url'), { Readable } = require('node:stream');
 const { writeZip } = require('./zip_store.js');
 const { createUpdater } = require('./updater.js');
+const { writeTruths } = require('./truth_store.js');
 
 // バックグラウンドの間引きを切る（ウィンドウが隠れても setTimeout・映像の取り込みを止めない）
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
@@ -108,13 +109,15 @@ const mcpServerPath = () => (app.isPackaged ? path.join(process.resourcesPath, '
 const writeAtomic = (file, text) => { const tmp = file + '.tmp'; fs.writeFileSync(tmp, text); fs.renameSync(tmp, file); };
 ipcMain.handle('export:write', (_e, payload) => {
   try {
-    const { records, summary } = payload || {};
+    const { records, summary, truths } = payload || {};
     if (!Array.isArray(records) || !summary || typeof summary !== 'object') return { ok: false, reason: 'bad-payload' };
     const dir = aiDir(); fs.mkdirSync(dir, { recursive: true });
     writeAtomic(path.join(dir, 'records.json'), JSON.stringify(records));
     writeAtomic(path.join(dir, 'summary.json'), JSON.stringify(summary, null, 1));
     writeAtomic(path.join(dir, 'config.json'), JSON.stringify({ ffmpeg: ffmpegPath(), app_version: app.getVersion() })); // MCP の get_frames が、同梱の ffmpeg を見つけるため
-    return { ok: true, dir, at: new Date().toISOString(), count: records.length };
+    // D116: 修正済みの試合の正解データ（cues と人が確かめた時刻）。要修正パック（ZIP）なしで、MCP と回帰テストが読む
+    const tr = Array.isArray(truths) ? writeTruths(path.join(dir, 'truth'), truths) : null;
+    return { ok: true, dir, at: new Date().toISOString(), count: records.length, truths: tr ? tr.count : null };
   } catch (err) { return { ok: false, reason: String(err && err.message || err) }; }
 });
 ipcMain.handle('export:info', () => {
