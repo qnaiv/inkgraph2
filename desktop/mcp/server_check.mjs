@@ -270,6 +270,8 @@ try {
   check(pk.scenes.every(x => x.auto && 'count' in x.auto) && pk.scenes[1].auto.count && ['enemy', 'both'].includes(pk.scenes[1].auto.count.moved), '(43x) get_explain_package: 場面の初めと終わりのカウントと、どちらのチームが進めたか（auto.count）を渡す (D128)', JSON.stringify(pk.scenes.map(x => x.auto && x.auto.count)));
   const countWrong = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ checks: [{ t: 110, kind: 'obj_own', record: false, saw: '1分50秒 上のカウントで自分の側の数字が減った', cue: 'カウントの数字の動き', verdict: '一致' }], narration: ['こっちがエリアを確保して進めたね。'] }) } });
   check(countWrong.result.isError === true && toolText(countWrong).includes('auto.count'), '(43y) save_explain_script: カウントの記録では相手が進めた場面で、カウントの動きを決め手に「こっちが進めた」とは言えない (D128)', toolText(countWrong));
+  const byText = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ checks: [{ t: 110, kind: 'obj_own', record: false, saw: '1分50秒 画面中央にガチホコを うばった!', cue: '確保の文字', verdict: '一致' }], narration: ['味方がホコを持って前に出たね。'] }) } });
+  check(!byText.result.isError, '(43z) save_explain_script: カウントが減っていなくても、「ガチホコを うばった!」の文字で味方が持っていたと言える (D129)', toolText(byText));
   const teamAdvice = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ narration: ['相手にホコを持たせないように前で止めよう。'] }) } });
   check(!teamAdvice.result.isError, '(43w) save_explain_script: 「持たせないように」のような助言はどちらのチームかの話として扱わない (D127)', toolText(teamAdvice));
   const script = { intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 自分が敵を倒す'], narration: ['先に敵を倒した。'], telop: '倒したら目標へ' }, { id: 's2', seen: ['2分 自分が落ちる'], narration: ['先に落ちた。'] }], summary: { points: ['先に落ちない'], narration: ['おわり。'] } };
