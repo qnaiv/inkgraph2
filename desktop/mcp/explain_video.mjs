@@ -215,7 +215,9 @@ export async function withSheets(r, pkg, opt = {}) {
 export const SCRIPT_GUIDE = [
   'いちばん大事: 台本は映像を見てから書く。素材の facts・assess・self は録画を見ずに数字から作った下書きで、やられの見落とし・人数のずれがある。場面ごとに scenes[].sheet のコマの一覧（4×3、時刻は sheet.times）を必ず見て、誰が落ちたか・自分が生きていたか・どこで何をしていたか・ヤグラやエリアがどうなっていたかを確かめる。細かいところは get_frames で見る。',
   '映像で確かめたことは、場面ごとに seen（時刻つきの短い文 1〜6 個。例「1分32秒 自分がヤグラ横で敵を1人倒す」）に書く。映像と facts が食い違うときは、映像ではっきり見えたこと（決め手）だけを正として narration・take を書き、食い違いを seen に「下書きでは〜だが、映像では〜」と残す。見えた気がするだけなら、どちらも言わない（D122）。映像で見ても流れが動いていない場面は skip: true にしてよい（残りが 1 つ以上）。',
-  '台本（script）の形: { "intro": ["文"]（1〜2文）, "scenes": [{ "id": "s1", "seen": ["文"], "checks": [{ "t": 秒, "kind": "self_death | self_kill | self_special", "record": true/false, "saw": "見たものと場所", "cue": "決め手", "verdict": "一致 | 映像で訂正 | 記録のみ | 不明" }], "narration": ["文"]（1〜3文。何が起きたか）, "take": ["文"]（1〜3文。見立て）, "telop": "20字以内。こうすべきという指摘", "skip": false }], "summary": { "points": ["20字以内"]（1〜3個。こうすべきという指摘）, "narration": ["文"]（1〜2文） } }',
+  '台本（script）の形: { "intro": ["文"]（1〜2文）, "scenes": [{ "id": "s1", "seen": ["文"], "checks": [{ "t": 秒, "kind": "self_death | self_kill | self_special", "record": true/false, "saw": "見たものと場所", "cue": "決め手", "verdict": "一致 | 映像で訂正 | 記録のみ | 不明" }], "narration": ["文"]（1〜3文。何が起きたか）, "take": ["文"]（1〜3文。見立て）, "telop": "20字以内。こうすべきという指摘", "skip": false }], "summary": { "points": ["20字以内"]（1〜3個。こうすべきという指摘）, "narration": ["文"]（1〜2文） }, "macro": { "decided_by": "文。試合の勝敗を大きく分けたこと", "evidence": ["時刻つきの文"]（1〜4個）, "point": "20字以内。前提・立ち回りとしてこうすべき", "none_reason": "大きな前提の問題が無いときだけ、その理由" } }。指摘（telop・take）のある場面には "followup": { "t": 秒, "to": 秒, "saw": "その後の動き", "did": "していない | 一部した | した" } も書く（D130）',
+  'いちばん先に試合全体を見る（D130）: 場面ごとの細かい操作（ミクロ）より、試合の勝敗を大きく分けた前提や立ち回り（マクロ）を優先して指摘する。手順: (1) 素材の flow・match と、試合全体のコマ（get_frames で 15〜20 秒おきに zoom:count。カウント・人数・残り時間）を見て、どの時間帯にカウント差がついたか・リードが入れ替わったかを決める。(2) その時間帯に何が起きていたかを見る（人数不利のまま取りに行って落ち続けた、有利を目標に変えなかった、打開の人数がそろわなかった、確保したあと抑えずすぐ取り返された、リード中に無理に前へ出た、スペシャルを合わせなかった など。knowledge.views と turning-points.md の観点、ステージ辞書のこのルールの行に照らす）。(3) macro に、勝敗を分けたこと（decided_by）、その根拠を時刻つきで（evidence）、前提としてこうすべき（point）を書く。point は summary.points の先頭に入り、intro と summary.narration もこの話から入る。(4) 大きな前提の問題が見当たらない（勝敗が終盤の一瞬で決まった、など）ときだけ、point を空にして none_reason に理由を書き、場面ごとのミクロな指摘にする。終盤の 1 場面の操作だけを見て「こうすべき」と言う前に、そもそもそこまで追い込まれた理由を探す。',
+  '指摘する前に、その後の動きを確かめる（D130）: telop・take で「〜しよう」「〜すべき」と言う行動を、キミがすでにしていたら指摘にならない。指摘を書く場面では、きっかけのあと（少なくとも 5 秒、場面の終わりまで）をコマで見て、followup に その間（t〜to）・見た動き（saw）・did（していない／一部した／した）を書く。did が「した」なら、その指摘は書かない（間に合わなかった理由、たとえば人数・時間・距離が足りなかったことを、前提の問題として macro か別の指摘にする）。「一部した」なら「もっと早く」「もう1人と合わせて」のように、足りなかったところだけを言う。「していない」のときだけ、そのまま指摘してよい。指摘しても結果は変わらなかったと見えるとき（残り時間・人数でもう間に合わない）は、その場面の操作より前提を指摘する。',
   '書く前に knowledge.lessons（これまでの間違い）を読む。どれも「見えた気がすること」を決め手を確かめずに言い切ったか、記録と映像を照らし合わせなかったのが原因。',
   '自分（キミ）のデス・キル・スペシャルを intro・narration・take・telop・summary で言うときは、その場面の checks に 1 つずつ書く（D122）。手順: (1) scenes[].auto の記録（self_deaths・self_kills・self_specials の秒）と auto_totals を見る。(2) その秒の前後を get_frames の zoom で見る。knowledge.self_cues の決め手（自分のデス＝相手のブキ名つきの「〈ブキ名〉でやられた!」か「復活まであと◯秒」か自分のイカランプの×。自分がホコを持っている＝自分のイカランプのホコ印。自分のキル＝「たおした」の通知 zoom:notice。自分のスペシャル＝右上のゲージ zoom:gauge）が映っているか。(3) record は auto にその秒の記録があるか（前後 3 秒）、saw は見たものと画面の場所、verdict は 一致（記録があり、決め手も見えた。cue にその決め手）・映像で訂正（記録と違うが決め手がはっきり映っている。cue にその決め手）・記録のみ（記録はあるが映像で決め手が見えない。言ってよいが責める見立てにはしない）・不明（言わない）。記録を無視しない: 記録に無いのに弱い印（アイコンの×・誰かが倒れた）だけで「自分が」と言わない。記録にあるのに映像で見えないだけで消さない。相手に×が付いたのに「たおした!」の通知が無いときはアシストか味方のキルなので、「キミが倒した」ではなく「倒すのに絡んだ」くらいにする（D123）。ホコ・ヤグラ・エリア・アサリをどちらのチームが持っている・進めているかは、分析の土台なので場面ごとに必ず決める（D127・D128）: (1) scenes[].auto.count の moved（own＝自チームの数字が減った・enemy＝相手・both・none＝どちらも減っていない）を見る。ホコ・ヤグラは最高記録を超えるまでカウントが減らないので、none でも「止まっていた」とは限らない（D129）。(2) get_frames の zoom:count で場面の初めと終わりのトラックの印と「のこり」を見る（左が自チーム）。印がどちら向きに動くと自チームの前進かは、自チームの数字が実際に減った場面で確かめる。(3) ホコは「ガチホコを うばった!」（味方が取った）と「うばわれた!」（相手が取った）の文字、ヤグラは進む道の光の色、持っている人・エリアの色を自分のインクの色と比べる。(4) 決まったら checks に kind: obj_enemy か obj_own、cue に決め手（確保の文字・目標の色・トラックの位置の動き・カウントの数字の動き）を書く。「奪い合いで止まっていた」と言うのは、トラックの印も動かず、色も入れ替わっていたときだけ。',
   '読み上げはずんだもんの声だが、語尾の「のだ」「なのだ」は使わない。「〜だね」「〜してる」「〜しよう」くらいのくだけた話し言葉で、友だちとリプレイを見ながら話す感じ。視聴者は「キミ」。です・ます調や「振り返ります」「見ていきましょう」のような硬い言い方はしない。intro は前置きなしで、いちばん大きい場面を一言でつかむ。',
@@ -292,7 +294,8 @@ export function normalizeScript(script, pkg, { draft = false } = {}) {
     if (!draft) for (const k of claimsIn([...narration, ...take, telop])) {
       if (!checks.some(c => c.kind === k && SAY_OK.includes(c.verdict))) throw new Error(`場面 ${id} で${CHECK_KINDS[k]}を言っていますが、checks にその確かめ（verdict が ${SAY_OK.join('・')}）がありません。${AUTO_KEY[k] ? 'scenes[].auto の記録と、get_frames の zoom で見た決め手を照らし合わせて書いてください（D122）' : `決め手（${DECISIVE_CUES[k].join(' / ')}）を映像で見て kind: ${k} の確かめを足すか、どちらのチームか言わずに書いてください（knowledge.self_cues.${k.startsWith('obj_') ? 'obj_team' : k}、D127）`}`);
     }
-    return { id, seen, checks, narration, take, telop };
+    const followup = draft ? null : normFollowup(s.followup, id, take, telop);
+    return { id, seen, checks, narration, take, telop, ...(followup ? { followup } : {}) };
   }).filter(Boolean);
   if (!scenes.length) throw new Error('全部の場面が skip です。1 つ以上は残してください');
   const extra = got.filter(x => x && !ids.includes(x.id)).map(x => x.id);
@@ -307,7 +310,36 @@ export function normalizeScript(script, pkg, { draft = false } = {}) {
     if (!scenes.some(x => x.checks.some(c => c.kind === k && SAY_OK.includes(c.verdict)))) throw new Error(`intro か summary で${CHECK_KINDS[k]}を言っていますが、どの場面の checks にもその確かめがありません（D122）`);
   }
   if ([...all, ...scenes.map(x => x.telop)].some(zeroKanmon)) throw new Error('カンモンを「0秒」「一瞬」で突破する、はゲームの仕様上ありえません（D120）。カウントの読み取りが飛んだ数字なので、秒数は言わずに映像で確かめた内容で書いてください');
-  return { format: SCRIPT_FORMAT, id: pkg.id, draft: !!draft, intro: strList(script.intro, 2, 120), scenes, summary: { points: strList(sm.points, 3, 20), narration: strList(sm.narration, 2, 120) } };
+  const macro = draft ? null : normMacro(script.macro);
+  let points = strList(sm.points, 3, 20);
+  if (macro && macro.point) points = [macro.point, ...points.filter(x => x !== macro.point)].slice(0, 3);
+  if (!draft) {
+    const ok = new Set([...(macro && macro.point ? [macro.point] : []), ...scenes.map(x => x.telop).filter(Boolean)]);
+    const loose = points.filter(x => !ok.has(x));
+    if (loose.length) throw new Error(`summary.points の「${loose.join('」「')}」は、macro.point か、followup で確かめた場面の telop のどれかと同じ言葉にしてください。その後の動きを確かめていない指摘はまとめに出しません（D130）`);
+  }
+  return { format: SCRIPT_FORMAT, id: pkg.id, draft: !!draft, intro: strList(script.intro, 2, 120), scenes, summary: { points, narration: strList(sm.narration, 2, 120) }, ...(macro ? { macro } : {}) };
+}
+// D130: 指摘した行動を、その後すでにしていなかったか
+export const FOLLOWUP_DID = ['していない', '一部した', 'した'];
+function normFollowup(f, id, take, telop) {
+  if (!telop && !take.length) return null;
+  if (!f || typeof f !== 'object') throw new Error(`場面 ${id} に指摘（telop・take）があるので、followup（{ t, to, saw, did }）を書いてください。指摘する行動を、そのあとキミがすでにしていなかったかをコマで見て確かめます（D130）`);
+  const t = Number(f.t), to = Number(f.to), saw = clampStr(f.saw, 160), did = f.did;
+  if (!Number.isFinite(t) || !Number.isFinite(to) || to - t < 5) throw new Error(`場面 ${id} の followup は、きっかけ（t）から 5 秒以上あと（to）までを見てください（D130）`);
+  if (!saw) throw new Error(`場面 ${id} の followup に、その間のキミの動き（saw）を書いてください（D130）`);
+  if (!FOLLOWUP_DID.includes(did)) throw new Error(`場面 ${id} の followup の did は ${FOLLOWUP_DID.join(' / ')} のどれかです（D130）`);
+  if (did === 'した') throw new Error(`場面 ${id}: 指摘「${telop || take[0]}」の行動は、そのあとキミがすでにしています（followup）。この指摘は書かずに、それでも届かなかった理由（人数・時間・距離など）を macro か別の指摘にしてください（D130）`);
+  return { t, to, saw, did };
+}
+// D130: 試合の勝敗を大きく分けた前提（マクロ）を先に決める
+function normMacro(m) {
+  if (!m || typeof m !== 'object') throw new Error('macro（{ decided_by, evidence, point } か、前提の問題が無いときは { decided_by, evidence, none_reason }）を書いてください。場面の細かい操作より先に、試合全体で勝敗を大きく分けたことを決めます（D130）');
+  const decided_by = clampStr(m.decided_by, 120), evidence = strList(m.evidence, 4, 120), point = clampStr(m.point, 20), none_reason = clampStr(m.none_reason, 120);
+  if (!decided_by) throw new Error('macro.decided_by に、試合の勝敗を大きく分けたことを書いてください（D130）');
+  if (!evidence.length) throw new Error('macro.evidence に、試合全体のコマやカウントで見た根拠を時刻つきで書いてください（D130）');
+  if (!point && !none_reason) throw new Error('macro.point（前提・立ち回りとしてこうすべき）か、大きな前提の問題が無いなら macro.none_reason を書いてください（D130）');
+  return { decided_by, evidence, point, ...(point ? {} : { none_reason }) };
 }
 
 // 台本が無いときの下書き（--draft。映像を見ていない確かめ用。ため口で、語尾に「のだ」は付けない。見立ては assess.key ごとの言い方）
