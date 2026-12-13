@@ -250,12 +250,13 @@ export async function withSheets(r, pkg, opt = {}) {
 /** 台本の決まり（Claude に見せる） */
 export const SCRIPT_GUIDE = [
   'いちばん大事: 台本は映像を見てから書く。素材の facts・assess・self は録画を見ずに数字から作った下書きで、やられの見落とし・人数のずれがある。場面ごとに scenes[].sheet のコマの一覧（4×3、時刻は sheet.times）を必ず見て、誰が落ちたか・自分が生きていたか・どこで何をしていたか・ヤグラやエリアがどうなっていたかを確かめる。細かいところは get_frames で見る。',
-  '映像で確かめたことは、場面ごとに seen（時刻つきの短い文 1〜6 個。例「1分32秒 自分がヤグラ横で敵を1人倒す」）に書く。映像と facts が食い違うときは、映像ではっきり見えたこと（決め手）だけを正として narration・take を書き、食い違いを seen に「下書きでは〜だが、映像では〜」と残す。見えた気がするだけなら、どちらも言わない（D122）。映像で見ても流れが動いていない場面は skip: true にしてよい（残りが 1 つ以上）。',
-  '台本（script）の形: { "intro": ["文"]（1〜2文）, "scenes": [{ "id": "s1", "seen": ["文"], "checks": [{ "t": 秒, "kind": "self_death | self_kill | self_special", "record": true/false, "saw": "見たものと場所", "cue": "決め手", "verdict": "一致 | 映像で訂正 | 記録のみ | 不明" }], "narration": ["文"]（1〜3文。何が起きたか）, "take": ["文"]（1〜3文。見立て）, "telop": "20字以内。こうすべきという指摘", "skip": false }], "summary": { "points": ["20字以内"]（1〜3個。こうすべきという指摘）, "narration": ["文"]（1〜2文） }, "novelty": { "repeats": [], "new": "", "new_from": "", "improved": "" }, "macro": { "decided_by": "文。試合の勝敗を大きく分けたこと", "evidence": ["時刻つきの文"]（1〜4個）, "point": "20字以内。前提・立ち回りとしてこうすべき", "none_reason": "大きな前提の問題が無いときだけ、その理由", "tier": 段の番号, "skipped": ["上の段ごとに、できていた・当てはまらない理由"] }, "weapon": { "name": "自分のブキ名（資料の表記）", "from": "映像のどこで確かめたか" } }。指摘（telop・take）のある場面には "followup": { "t": 秒, "to": 秒, "saw": "その後の動き", "did": "していない | 一部した | した" } も書く（D130）',
+  '映像で確かめたことは、場面ごとに seen（{ t: 秒, text: 短い文 } を 1〜6 個。例 { t: 92, text: "自分がヤグラ横で敵を1人倒す" }）に書く。映像と facts が食い違うときは、映像ではっきり見えたこと（決め手）だけを正として narration・take を書き、食い違いを seen に「下書きでは〜だが、映像では〜」と残す。見えた気がするだけなら、どちらも言わない（D122）。映像で見ても流れが動いていない場面は skip: true にしてよい（残りが 1 つ以上）。',
+  '台本（script）の形: { "intro": [{ "text": "文", "at": 秒 }]（1〜2文）, "scenes": [{ "id": "s1", "seen": [{ "t": 秒, "text": "見たこと" }], "checks": [{ "t": 秒, "kind": "self_death | self_kill | self_special", "record": true/false, "saw": "見たものと場所", "cue": "決め手", "verdict": "一致 | 映像で訂正 | 記録のみ | 不明" }], "narration": [{ "text": "文", "at": 秒 か [始め, 終わり] }]（1〜3文。何が起きたか）, "take": ["文"]（1〜3文。見立て）, "focus": 秒（take・telop で話す出来事の時刻）, "telop": "20字以内。こうすべきという指摘", "skip": false }], "summary": { "points": ["20字以内"]（1〜3個。こうすべきという指摘）, "narration": ["文"]（1〜2文） }, "novelty": { "repeats": [], "new": "", "new_from": "", "improved": "" }, "macro": { "decided_by": "文。試合の勝敗を大きく分けたこと", "evidence": ["時刻つきの文"]（1〜4個）, "point": "20字以内。前提・立ち回りとしてこうすべき", "none_reason": "大きな前提の問題が無いときだけ、その理由", "tier": 段の番号, "skipped": ["上の段ごとに、できていた・当てはまらない理由"] }, "weapon": { "name": "自分のブキ名（資料の表記）", "from": "映像のどこで確かめたか" } }。指摘（telop・take）のある場面には "followup": { "t": 秒, "to": 秒, "saw": "その後の動き", "did": "していない | 一部した | した" } も書く（D130）',
   'いちばん先に試合全体を見る（D130）: 場面ごとの細かい操作（ミクロ）より、試合の勝敗を大きく分けた前提や立ち回り（マクロ）を優先して指摘する。手順: (1) 素材の flow・match と、試合全体のコマ（get_frames で 15〜20 秒おきに zoom:count。カウント・人数・残り時間）を見て、どの時間帯にカウント差がついたか・リードが入れ替わったかを決める。(2) その時間帯に何が起きていたかを見る（人数不利のまま取りに行って落ち続けた、有利を目標に変えなかった、打開の人数がそろわなかった、確保したあと抑えずすぐ取り返された、リード中に無理に前へ出た、スペシャルを合わせなかった など。knowledge.views と turning-points.md の観点、ステージ辞書のこのルールの行に照らす）。(3) macro に、勝敗を分けたこと（decided_by）、その根拠を時刻つきで（evidence）、前提としてこうすべき（point）を書く。point は summary.points の先頭に入り、intro と summary.narration もこの話から入る。(4) 大きな前提の問題が見当たらない（勝敗が終盤の一瞬で決まった、など）ときだけ、point を空にして none_reason に理由を書き、場面ごとのミクロな指摘にする。終盤の 1 場面の操作だけを見て「こうすべき」と言う前に、そもそもそこまで追い込まれた理由を探す。',
   '指摘は優先の段の順に決める（D131）: knowledge.priority（advice-priority.md）の段 1 から順に、その試合でできていたかを映像で確かめ、できていなかった段のうち一番上のものを macro.point にする。macro.tier にその段の番号、macro.skipped に上の段ごとに「できていた・当てはまらない」理由を 1 つずつ書く（段 3 なら 2 個）。どの段にも問題が無いときは none_reason と、全部の段の skipped。',
   '自分のブキの役割に合わせる（D131）: 自分のブキを映像で確かめ、get_reference の weapon_dict で射程・塗り・役割を引いて weapon に書く。指摘はその役割に合うものだけ。塗りが「弱」のブキ（ブラスターなど）に「塗りに回ろう」「塗り合いをしよう」は的外れ（塗り合えば負ける）なので、倒して人数有利を作る・塗れる味方が塗る間に抑える、のような役割に合う指摘にする。後衛・長射程に「前に詰めよう」も同じ。辞書の値が「未確定」なら、その値に頼る指摘はしない。',
   '指摘する前に、その後の動きを確かめる（D130）: telop・take で「〜しよう」「〜すべき」と言う行動を、キミがすでにしていたら指摘にならない。指摘を書く場面では、きっかけのあと（少なくとも 5 秒、場面の終わりまで）をコマで見て、followup に その間（t〜to）・見た動き（saw）・did（していない／一部した／した）を書く。did が「した」なら、その指摘は書かない（間に合わなかった理由、たとえば人数・時間・距離が足りなかったことを、前提の問題として macro か別の指摘にする）。「一部した」なら「もっと早く」「もう1人と合わせて」のように、足りなかったところだけを言う。「していない」のときだけ、そのまま指摘してよい。指摘しても結果は変わらなかったと見えるとき（残り時間・人数でもう間に合わない）は、その場面の操作より前提を指摘する。',
+  'セリフと映像を合わせる（D137）: intro・narration の文は 1 つずつ { text, at }。at はその文で話す出来事が映る秒（バトル開始から）で、1 つか [始め, 終わり]（25 秒まで）。at の秒は seen か checks の t に書いた、映像で確かめた時刻にする。映す範囲は素材の clip ではなく at から決まる（最初の出来事の 3 秒前〜最後の出来事の 2 秒後。離れた文は間を切ってつなぐ）ので、場面の範囲の外の出来事を話したいときは get_frames でその秒を見て seen に足し、その秒を at にする。「やられたけど、そのあと倒した」のような文は [やられた秒, 倒した秒] にして、両方の確かめを checks に書く（倒した・やられた・持っている等は、at の範囲の前後 3 秒（持っている側は 10 秒）に確かめが要る）。take・telop で話す出来事の秒を focus に書く（スローはそこを中心にする）。動画ができたら video.verify の一覧（文ごとに、話す出来事の瞬間のコマ）を必ず見て、文の内容がそのコマに映っているかを確かめる。合わない文があれば、台本を直して作り直し、合うまでユーザーに渡さない。',
   '書く前に knowledge.lessons（これまでの間違い）を読む。どれも「見えた気がすること」を決め手を確かめずに言い切ったか、記録と映像を照らし合わせなかったのが原因。',
   '自分（キミ）のデス・キル・スペシャルを intro・narration・take・telop・summary で言うときは、その場面の checks に 1 つずつ書く（D122）。手順: (1) scenes[].auto の記録（self_deaths・self_kills・self_specials の秒）と auto_totals を見る。(2) その秒の前後を get_frames の zoom で見る。knowledge.self_cues の決め手（自分のデス＝相手のブキ名つきの「〈ブキ名〉でやられた!」か「復活まであと◯秒」か自分のイカランプの×。自分がホコを持っている＝自分のイカランプのホコ印。自分のキル＝「たおした」の通知 zoom:notice。自分のスペシャル＝右上のゲージ zoom:gauge）が映っているか。(3) record は auto にその秒の記録があるか（前後 3 秒）、saw は見たものと画面の場所、verdict は 一致（記録があり、決め手も見えた。cue にその決め手）・映像で訂正（記録と違うが決め手がはっきり映っている。cue にその決め手）・記録のみ（記録はあるが映像で決め手が見えない。言ってよいが責める見立てにはしない）・不明（言わない）。記録を無視しない: 記録に無いのに弱い印（アイコンの×・誰かが倒れた）だけで「自分が」と言わない。記録にあるのに映像で見えないだけで消さない。相手に×が付いたのに「たおした!」の通知が無いときはアシストか味方のキルなので、「キミが倒した」ではなく「倒すのに絡んだ」くらいにする（D123）。ホコ・ヤグラ・エリア・アサリをどちらのチームが持っている・進めているかは、分析の土台なので場面ごとに必ず決める（D127・D128）: (1) scenes[].auto.count の moved（own＝自チームの数字が減った・enemy＝相手・both・none＝どちらも減っていない）を見る。ホコ・ヤグラは最高記録を超えるまでカウントが減らないので、none でも「止まっていた」とは限らない（D129）。(2) get_frames の zoom:count で場面の初めと終わりのトラックの印と「のこり」を見る（左が自チーム）。印がどちら向きに動くと自チームの前進かは、自チームの数字が実際に減った場面で確かめる。(3) ホコは「ガチホコを うばった!」（味方が取った）と「うばわれた!」（相手が取った）の文字、ヤグラは進む道の光の色、持っている人・エリアの色を自分のインクの色と比べる。(4) 決まったら checks に kind: obj_enemy か obj_own、cue に決め手（確保の文字・目標の色・トラックの位置の動き・カウントの数字の動き）を書く。「奪い合いで止まっていた」と言うのは、トラックの印も動かず、色も入れ替わっていたときだけ。',
   '読み上げはずんだもんの声だが、語尾の「のだ」「なのだ」は使わない。「〜だね」「〜してる」「〜しよう」くらいのくだけた話し言葉で、友だちとリプレイを見ながら話す感じ。視聴者は「キミ」。です・ます調や「振り返ります」「見ていきましょう」のような硬い言い方はしない。intro は前置きなしで、いちばん大きい場面を一言でつかむ。',
@@ -316,6 +317,41 @@ function normChecks(list, sc) {
   }
   return out;
 }
+// D137: セリフと映像を合わせる。台本の文は { text, at }。at はその文で話す出来事の秒（1 つか [始め, 終わり]）で、
+// 映像で確かめた時刻（seen・checks の t）にあること。映す範囲は at から決まる（素材の clip には縛られない）
+export const AT_NEAR = 1.5, SPAN_MAX = 25;
+const CLAIM_NEAR = { self_death: 3, self_kill: 3, self_special: 3, self_carry: 10, obj_enemy: 10, obj_own: 10 };
+function normSeen(list, id) {
+  return (Array.isArray(list) ? list : []).slice(0, 8).map((x, i) => {
+    if (!x || typeof x !== 'object' || !Number.isFinite(Number(x.t))) throw new Error(`場面 ${id} の seen の ${i + 1} 個目は { t: 秒, text: 見たこと } の形にしてください（D137）`);
+    const text = clampStr(x.text, 120);
+    if (!text) throw new Error(`場面 ${id} の seen の ${i + 1} 個目（${x.t}秒）に、見たこと（text）がありません`);
+    return { t: Number(x.t), text };
+  });
+}
+// 保存した台本（文は文字列、時刻は at・intro_at の並び）を読み直すときは、文と時刻を組にする
+const zipAt = (list, ats) => (Array.isArray(list) && Array.isArray(ats) ? list.map((x, i) => (typeof x === 'string' ? { text: x, at: ats[i] } : x)) : list);
+function sayList(list, max, where) {
+  return (Array.isArray(list) ? list : []).slice(0, max).map((x, i) => {
+    if (!x || typeof x !== 'object' || typeof x.text !== 'string') throw new Error(`${where} の ${i + 1} 文目は { text: 文, at: 秒 か [始め, 終わり] } の形にしてください。at はその文で話す出来事が映る時刻です（D137）`);
+    return { text: clampStr(x.text, 120), at: x.at };
+  }).filter(x => x.text);
+}
+function atSpan(v, known, where) {
+  const span = Array.isArray(v) ? v.map(Number) : [Number(v), Number(v)];
+  if (v === undefined || v === null || span.length !== 2 || !span.every(Number.isFinite)) throw new Error(`${where} に時刻（at）がありません。その文で話す出来事が映る秒（バトル開始から）を、1 つか [始め, 終わり] で書いてください（D137）`);
+  const [a, b] = span;
+  if (b < a) throw new Error(`${where} の at は [始め, 終わり] の順にしてください`);
+  if (b - a > SPAN_MAX) throw new Error(`${where} の at は ${SPAN_MAX} 秒以内にしてください（${a}〜${b}秒）。長い流れは文を分けて、それぞれの出来事の時刻にします（D137）`);
+  for (const t of new Set([a, b])) if (!known.some(k => Math.abs(k - t) <= AT_NEAR)) throw new Error(`${where} の時刻 ${t} 秒は、映像で確かめた時刻（seen・checks の t）にありません。get_frames でその秒を見て seen に足すか、確かめた秒にしてください（D137）`);
+  return [a, b];
+}
+function claimNear(text, span, checks, where) {
+  for (const k of claimsIn([text])) {
+    const n = CLAIM_NEAR[k];
+    if (!checks.some(c => c.kind === k && SAY_OK.includes(c.verdict) && c.t >= span[0] - n && c.t <= span[1] + n)) throw new Error(`${where} は${CHECK_KINDS[k]}の話ですが、その確かめ（checks）が at の範囲（${span[0]}〜${span[1]}秒、前後 ${n} 秒まで）にありません。その文で話す出来事の時刻を at にして、映る範囲に入れてください（D137）`);
+  }
+}
 /** 台本を確かめて整える。合わなければ Error（理由つき） */
 export function normalizeScript(script, pkg, { draft = false } = {}) {
   if (!script || typeof script !== 'object') throw new Error('台本がオブジェクトではありません');
@@ -325,28 +361,45 @@ export function normalizeScript(script, pkg, { draft = false } = {}) {
   const scenes = ids.map(id => {
     const s = got.find(x => x && x.id === id);
     if (s.skip === true) return null;
-    const seen = strList(s.seen, 6, 120);
-    if (!seen.length && !draft) throw new Error(`場面 ${id} の seen が空です。コマの一覧（scenes[].sheet）か get_frames で映像を見て、確かめたことを書いてください`);
-    const narration = strList(s.narration, 4, 120);
-    if (!narration.length) throw new Error(`場面 ${id} の narration が空です`);
+    const seen = draft ? strList(s.seen, 6, 120) : normSeen(s.seen, id);
+    if (!seen.length && !draft) throw new Error(`場面 ${id} の seen が空です。コマの一覧（scenes[].sheet）か get_frames で映像を見て、確かめたことを { t: 秒, text: 文 } で書いてください`);
+    const nar = draft ? strList(s.narration, 4, 120).map(text => ({ text })) : sayList(zipAt(s.narration, s.at), 4, `場面 ${id} の narration`);
+    if (!nar.length) throw new Error(`場面 ${id} の narration が空です`);
+    const narration = nar.map(x => x.text);
     const take = strList(s.take, 3, 120), telop = clampStr(s.telop, 20);
     const checks = draft ? [] : normChecks(s.checks, pkg.scenes.find(x => x.id === id));
     if (!draft) for (const k of claimsIn([...narration, ...take, telop])) {
       if (!checks.some(c => c.kind === k && SAY_OK.includes(c.verdict))) throw new Error(`場面 ${id} で${CHECK_KINDS[k]}を言っていますが、checks にその確かめ（verdict が ${SAY_OK.join('・')}）がありません。${AUTO_KEY[k] ? 'scenes[].auto の記録と、get_frames の zoom で見た決め手を照らし合わせて書いてください（D122）' : `決め手（${DECISIVE_CUES[k].join(' / ')}）を映像で見て kind: ${k} の確かめを足すか、どちらのチームか言わずに書いてください（knowledge.self_cues.${k.startsWith('obj_') ? 'obj_team' : k}、D127）`}`);
     }
+    // D137: セリフごとに「何秒の出来事か」（at）。確かめた時刻（seen・checks）にあること、言っている出来事の確かめがその範囲にあること
+    let at = null, focus = null;
+    if (!draft) {
+      const known = [...seen.map(x => x.t), ...checks.map(c => c.t)];
+      at = nar.map((x, i) => atSpan(x.at, known, `場面 ${id} の narration ${i + 1} 文目「${cut(x.text, 16)}」`));
+      nar.forEach((x, i) => claimNear(x.text, at[i], checks, `場面 ${id} の narration ${i + 1} 文目「${cut(x.text, 16)}」`));
+      if (take.length) focus = atSpan(s.focus, known, `場面 ${id} の focus（take・telop で話す出来事の時刻）`)[0];
+    }
     const followup = draft ? null : normFollowup(s.followup, id, take, telop);
-    return { id, seen, checks, narration, take, telop, ...(followup ? { followup } : {}) };
+    return { id, seen, checks, narration, ...(at ? { at } : {}), take, ...(focus !== null ? { focus } : {}), telop, ...(followup ? { followup } : {}) };
   }).filter(Boolean);
   if (!scenes.length) throw new Error('全部の場面が skip です。1 つ以上は残してください');
   const extra = got.filter(x => x && !ids.includes(x.id)).map(x => x.id);
   if (extra.length) throw new Error(`素材に無い場面があります: ${extra.join(', ')}`);
   const sm = script.summary || {};
+  const introIn = draft ? strList(script.intro, 2, 120).map(text => ({ text })) : sayList(zipAt(script.intro, script.intro_at), 2, 'intro');
+  const intro = introIn.map(x => x.text);
+  let intro_at = null;
+  if (!draft && intro.length) {
+    const known = scenes.flatMap(x => [...x.seen.map(y => y.t), ...x.checks.map(c => c.t)]), allChecks = scenes.flatMap(x => x.checks);
+    intro_at = introIn.map((x, i) => atSpan(x.at, known, `intro の ${i + 1} 文目「${cut(x.text, 16)}」`));
+    introIn.forEach((x, i) => claimNear(x.text, intro_at[i], allChecks, `intro の ${i + 1} 文目「${cut(x.text, 16)}」`));
+  }
   const noNoda = t => String(t).includes('のだ');
-  const all = [...strList(script.intro, 2, 120), ...scenes.flatMap(x => [...x.narration, ...x.take]), ...strList(sm.narration, 2, 120)];
+  const all = [...intro, ...scenes.flatMap(x => [...x.narration, ...x.take]), ...strList(sm.narration, 2, 120)];
   if (!draft && all.some(noNoda)) throw new Error('語尾の「のだ」は使わない決まりです（D119）。「〜だね」「〜してる」などに直してください');
   // カンモンは乗って数字を減らさないと突破できないので、0 秒での突破はゲームの仕様上ありえない（D120）
   const zeroKanmon = t => /(^|[^0-9０-９])[0０]秒で(突破|割)/.test(String(t)) || /(カンモン|関門)[^。]*一瞬で(突破|割)/.test(String(t));
-  if (!draft) for (const k of claimsIn([...strList(script.intro, 2, 120), ...strList(sm.narration, 2, 120), ...strList(sm.points, 3, 20)])) {
+  if (!draft) for (const k of claimsIn([...intro, ...strList(sm.narration, 2, 120), ...strList(sm.points, 3, 20)])) {
     if (!scenes.some(x => x.checks.some(c => c.kind === k && SAY_OK.includes(c.verdict)))) throw new Error(`intro か summary で${CHECK_KINDS[k]}を言っていますが、どの場面の checks にもその確かめがありません（D122）`);
   }
   if ([...all, ...scenes.map(x => x.telop)].some(zeroKanmon)) throw new Error('カンモンを「0秒」「一瞬」で突破する、はゲームの仕様上ありえません（D120）。カウントの読み取りが飛んだ数字なので、秒数は言わずに映像で確かめた内容で書いてください');
@@ -367,7 +420,7 @@ export function normalizeScript(script, pkg, { draft = false } = {}) {
     const loose = points.filter(x => !ok.has(x));
     if (loose.length) throw new Error(`summary.points の「${loose.join('」「')}」は、macro.point か、followup で確かめた場面の telop のどれかと同じ言葉にしてください。その後の動きを確かめていない指摘はまとめに出しません（D130）`);
   }
-  return { format: SCRIPT_FORMAT, id: pkg.id, draft: !!draft, intro: strList(script.intro, 2, 120), scenes, summary: { points, narration: strList(sm.narration, 2, 120) }, ...(macro ? { macro } : {}), ...(weapon ? { weapon } : {}), ...(novelty ? { novelty } : {}) };
+  return { format: SCRIPT_FORMAT, id: pkg.id, draft: !!draft, intro, ...(intro_at ? { intro_at } : {}), scenes, summary: { points, narration: strList(sm.narration, 2, 120) }, ...(macro ? { macro } : {}), ...(weapon ? { weapon } : {}), ...(novelty ? { novelty } : {}) };
 }
 // D130: 指摘した行動を、その後すでにしていなかったか
 export const FOLLOWUP_DID = ['していない', '一部した', 'した'];
@@ -645,6 +698,34 @@ function joinWavs(wavs, gap = 0.3) {
   return { buf: wavFrom(f.fmt, Buffer.concat(chunks)), dur: t, parts };
 }
 
+/** 文の WAV を、決めた時刻（offsets 秒）に置く（前の文と重なれば後ろへずらす）→ { buf, dur, parts } （D137） */
+function joinWavsAt(wavs, offsets, gap = 0.25) {
+  if (!wavs.length) return joinWavs([]);
+  const f = wavs[0], chunks = [], parts = []; let t = 0;
+  wavs.forEach((w, i) => {
+    if (!w.fmt.equals(f.fmt)) throw new Error('読み上げの音声の形式がそろっていません');
+    const st = Math.max(offsets[i] || 0, i ? t + gap : 0);
+    if (st > t) { chunks.push(silence(f, st - t)); t = st; }
+    parts.push({ start: t, dur: w.dur }); chunks.push(w.data); t += w.dur;
+  });
+  return { buf: wavFrom(f.fmt, Buffer.concat(chunks)), dur: t, parts };
+}
+/**
+ * 文の時刻から「映す範囲（ショット）」を決める（D137）。spans は文ごとの [始め, 終わり]（試合の秒）。
+ * 前の文の範囲から GAP 秒以内なら同じショットでつなぎ、離れていれば切る（間は映さない）。
+ * 返り値: [{ from, to, idx:[文の番号] }]。from は最初の出来事の PRE 秒前、to は最後の出来事の POST 秒後
+ */
+export const SHOT = { PRE: 3, POST: 2, GAP: 12 };
+export function shotsOf(spans) {
+  const out = [];
+  spans.forEach(([a, b], i) => {
+    const cur = out[out.length - 1];
+    if (cur && a >= cur.a0 && a <= cur.b1 + SHOT.GAP) { cur.idx.push(i); cur.b1 = Math.max(cur.b1, b); }
+    else out.push({ a0: a, b1: b, idx: [i] });
+  });
+  return out.map(x => ({ from: Math.max(0, x.a0 - SHOT.PRE), to: x.b1 + SHOT.POST, idx: x.idx }));
+}
+
 // ---- 字幕（ASS） ----
 const tc = s => { const c = Math.max(0, Math.round(s * 100)); const h = Math.floor(c / 360000), m = Math.floor(c / 6000) % 60, ss = Math.floor(c / 100) % 60, cs = c % 100; return `${h}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}.${String(cs).padStart(2, '0')}`; };
 /** 字幕の折り返し（libass は空白でしか折り返さないので、日本語は自分で折る）。句読点の後ろを優先 */
@@ -730,7 +811,8 @@ export async function render(r, pkg, script, opt = {}, log = () => {}) {
   const blocks = [script.intro, ...script.scenes.flatMap(s => [s.narration, s.take || []]), script.summary.narration];
   const flat = blocks.flatMap(b => b.filter(Boolean));
   const syn = await synthesize(flat, wd, o, log); let k = 0;
-  const voiced = blocks.map(b => joinWavs(b.filter(Boolean).map(() => syn.wavs[k++]), 0.25));
+  const raw = blocks.map(b => b.filter(Boolean).map(() => syn.wavs[k++]));
+  const voiced = raw.map(ws => joinWavs(ws, 0.25));
   const credit = syn.credit;
   if (script.draft) warn('映像を見ていない下書きの台本で作りました（--draft。確かめ用）');
   if (syn.engine !== 'voicevox') warn(syn.engine === 'none' ? '読み上げなし（字幕だけ）で作りました' : 'ずんだもんではなく Windows の声で作りました（確かめ用）');
@@ -750,12 +832,32 @@ export async function render(r, pkg, script, opt = {}, log = () => {}) {
     await ffmpeg(ff, ['-ss', src.toFixed(2), '-t', len.toFixed(2), '-i', r.video.path, '-i', `${name}.wav`,
       '-filter_complex', `[0:v]${vscale}${vf ? ',' + vf : ''},${vpad},tpad=stop_mode=clone:stop_duration=${pad.toFixed(2)}${sf(`${name}.ass`)}[v];${gameA(vol)};${mixA}`,
       '-map', '[v]', '-map', '[a]', ...enc, '-t', D.toFixed(2), `${name}.mp4`], wd);
-    segs.push({ file: `${name}.mp4`, dur: D });
+    segs.push({ file: `${name}.mp4`, dur: D, start: segs.reduce((a, x) => a + x.dur, 0) });
+  };
+  // D137: 文の時刻に合わせて映す。ショットごとに、最初の出来事の少し前から最後の出来事の少し後まで（読み上げが長ければその分も実際の映像）
+  const verify = [], late = [];
+  const shotSegs = async (name, spans, ws, texts, { vf = null, vol = last, label }) => {
+    for (const [j, sh] of shotsOf(spans).entries()) {
+      const offs = [], wv = sh.idx.map(i => ws[i]);
+      let t = 0;
+      sh.idx.forEach((i, q) => { const o = Math.max(LEAD, spans[i][0] - sh.from - 0.6, q ? t + 0.25 : 0); offs.push(o - LEAD); t = o + ws[i].dur; });
+      const v = joinWavsAt(wv, offs), D = Math.max(sh.to - sh.from, LEAD + v.dur + 0.6), nm = `${name}_${j}`;
+      write(nm, v, [...subsOf(v.parts, sh.idx.map(i => texts[i])), ...cred(D)]);
+      await clipSeg(nm, at(sh.from), D, D, vf, vol);
+      const seg = segs[segs.length - 1];
+      sh.idx.forEach((i, q) => {
+        const say = LEAD + v.parts[q].start, ev = [...new Set(spans[i])].map(g => Math.round((seg.start + g - sh.from) * 100) / 100);
+        if (say > spans[i][1] - sh.from + 1) late.push(`${label} ${i + 1} 文目は、出来事（${spans[i][1]}秒）より ${(say - (spans[i][1] - sh.from)).toFixed(1)} 秒遅れて流れます`);
+        verify.push({ n: verify.length + 1, where: label, text: texts[i], at: spans[i], video_t: ev, say_t: Math.round((seg.start + say) * 100) / 100 });
+      });
+      log(`${label} ${j + 1} 個目の範囲 ${sh.from.toFixed(1)}〜${(sh.from + D).toFixed(1)} 秒（${D.toFixed(1)} 秒）`);
+    }
   };
   const trigOf = ps => (ps.trigger ? ps.trigger.t : ps.t);
 
   // 1) つかみ: いちばん大きい場面の映像（少し暗く）で intro を読む
-  { const top = [...pkg.scenes].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0], v = voiced[0];
+  if (script.intro_at) await shotSegs('seg0', script.intro_at, raw[0], script.intro.filter(Boolean), { vf: dim, vol: last * 0.6, label: 'つかみ' });
+  else { const top = [...pkg.scenes].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0], v = voiced[0];
     const D = Math.max(3.2, LEAD + v.dur + 0.5), src = at(trigOf(top) - 1.5);
     write('seg0', v, [...subsOf(v.parts, script.intro.filter(Boolean)), ...cred(D)]);
     await clipSeg('seg0', src, Math.min(D, 6), D, dim, last * 0.6); log(`つかみ ${D.toFixed(1)} 秒`); }
@@ -764,15 +866,20 @@ export async function render(r, pkg, script, opt = {}, log = () => {}) {
   for (let i = 0; i < script.scenes.length; i++) {
     const sc = script.scenes[i], ps = pkg.scenes.find(s => s.id === sc.id), n = i + 1;
     const vA = voiced[1 + 2 * i], vB = voiced[2 + 2 * i];
-    const clipLen = ps.clip[1] - ps.clip[0], D = Math.max(clipLen, LEAD + vA.dur + 0.6);
-    write(`seg${n}a`, vA, [...subsOf(vA.parts, sc.narration), ...cred(D)]);
-    await clipSeg(`seg${n}a`, at(ps.clip[0]), clipLen, D, null, last); log(`場面 ${n}（${sc.id}）${D.toFixed(1)} 秒`);
+    if (sc.at) await shotSegs(`seg${n}a`, sc.at, raw[1 + 2 * i], sc.narration, { label: `場面 ${n}（${sc.id}）` });
+    else {
+      const clipLen = ps.clip[1] - ps.clip[0], D = Math.max(clipLen, LEAD + vA.dur + 0.6);
+      write(`seg${n}a`, vA, [...subsOf(vA.parts, sc.narration), ...cred(D)]);
+      await clipSeg(`seg${n}a`, at(ps.clip[0]), clipLen, D, null, last); log(`場面 ${n}（${sc.id}）${D.toFixed(1)} 秒`);
+    }
     if (!(sc.take && sc.take.length)) continue;
     // スロー: きっかけの 2.5 秒前から 0.5 倍。読み上げが長ければ、その分だけ元の映像を長く使う（止まった絵にしない。D119）。ゲームの音は消す
-    const DB = Math.max(8, LEAD + vB.dur + 0.6), srcLen = Math.min(DB / 2 + 0.2, 14), s0 = Math.max(0, trigOf(ps) - Math.min(2.5, srcLen / 2));
+    const DB = Math.max(8, LEAD + vB.dur + 0.6), srcLen = Math.min(DB / 2 + 0.2, 14), s0 = Math.max(0, (Number.isFinite(sc.focus) ? sc.focus : trigOf(ps)) - Math.min(2.5, srcLen / 2));
     write(`seg${n}b`, vB, [...(sc.telop ? [{ s: 0.3, e: DB, style: 'Telop', text: sc.telop, pos: telopAt, fx: '{\\an8}' + FADE, layer: 1 }] : []),
       ...subsOf(vB.parts, sc.take), ...cred(DB)]);
-    await clipSeg(`seg${n}b`, at(s0), srcLen, DB, `setpts=2*PTS,fps=${FPS}`, 0); log(`場面 ${n} のスロー ${DB.toFixed(1)} 秒`);
+    await clipSeg(`seg${n}b`, at(s0), srcLen, DB, `setpts=2*PTS,fps=${FPS}`, 0);
+    if (Number.isFinite(sc.focus)) verify.push({ n: verify.length + 1, where: `場面 ${n}（${sc.id}）の見立て`, text: sc.take.join(' ') + (sc.telop ? `（指摘: ${sc.telop}）` : ''), at: [sc.focus, sc.focus], video_t: [Math.round((segs[segs.length - 1].start + (sc.focus - s0) * 2) * 100) / 100], say_t: Math.round((segs[segs.length - 1].start + LEAD) * 100) / 100 });
+    log(`場面 ${n} のスロー ${DB.toFixed(1)} 秒`);
   }
 
   // 3) まとめ: 最後の場面の映像をぼかして、こうすべきという指摘を並べる
@@ -781,15 +888,38 @@ export async function render(r, pkg, script, opt = {}, log = () => {}) {
     const ev = [...pts.map((p, i) => ({ s: 0.5 + 0.6 * i, e: D, style: 'Point', text: p, pos: [W / 2, top + 80 * i], fx: POP, layer: 1 })),
       ...subsOf(v.parts, script.summary.narration), ...cred(D)];
     write('segz', v, ev);
-    await clipSeg('segz', at(Math.max(ps.clip[0], ps.clip[1] - 3)), 3, D, [caps.blur, dim].filter(Boolean).join(','), 0); log(`まとめ ${D.toFixed(1)} 秒`); }
+    const lastT = sc => (sc.at ? Math.max(...sc.at.map(x => x[1])) + SHOT.POST : null), zEnd = lastT(script.scenes[script.scenes.length - 1]) ?? ps.clip[1];
+    await clipSeg('segz', at(Math.max(0, zEnd - 3)), 3, D, [caps.blur, dim].filter(Boolean).join(','), 0); log(`まとめ ${D.toFixed(1)} 秒`); }
 
   // つなぐ
   fs.writeFileSync(path.join(wd, 'list.txt'), segs.map(s => `file '${s.file}'`).join('\n') + '\n');
   const out = o.out || defaultOut(r);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   await ffmpeg(ff, ['-f', 'concat', '-safe', '0', '-i', 'list.txt', '-c', 'copy', '-movflags', '+faststart', out], wd);
+  for (const m of late) warn(m);
+  const check = verify.length ? await verifySheets(ff, out, wd, verify, { W, GW, GH, FPS }).catch(e => { warn(`照らし合わせの一覧を作れませんでした: ${e.message}`); return null; }) : null;
   for (const f of fs.readdirSync(wd)) if (/^(seg\w+\.(mp4|ass|wav)|n\d+\.wav|tts_\d+\.wav|tts_jobs\.json|tts_sapi\.ps1|list\.txt)$/.test(f)) { try { fs.unlinkSync(path.join(wd, f)); } catch { /* ignore */ } }
-  return { out, engine: syn.engine, credit: credit || null, duration: Math.round(segs.reduce((a, s) => a + s.dur, 0) * 10) / 10, warnings };
+  return { out, engine: syn.engine, credit: credit || null, duration: Math.round(segs.reduce((a, s) => a + s.dur, 0) * 10) / 10, warnings, ...(check ? { verify: check } : {}) };
+}
+/**
+ * 仕上がりの照らし合わせ（D137）: 文ごとに、その文で話す出来事の瞬間（video_t）の出来上がった動画のコマを並べる（ゲーム画面だけ、3 列）。
+ * Claude はこれを見て、文の内容（たおした・やられた・どちらが持っている など）がそのコマに映っているかを確かめ、合わなければ渡さない。
+ * 返り値: { sheets:[ファイル], items:[{ n, where, text, at, video_t, say_t, frames:[コマの番号] }], how }
+ */
+export const VERIFY = { cols: 3, rows: 4, w: 640, h: 360 };
+async function verifySheets(ff, out, wd, items, { W, GW, GH }) {
+  const fd = path.join(wd, 'frames'); fs.mkdirSync(fd, { recursive: true });
+  for (const f of fs.readdirSync(fd)) if (/^(verify_\d+\.jpg|v_\d+\.jpg)$/.test(f)) fs.unlinkSync(path.join(fd, f));
+  const shots = []; items.forEach(it => { it.frames = it.video_t.map(t => { shots.push(t); return shots.length; }); });
+  for (const [i, t] of shots.entries()) await ffmpeg(ff, ['-ss', Math.max(0, t).toFixed(2), '-i', out, '-frames:v', '1', '-vf', `crop=${GW}:${GH}:${(W - GW) / 2}:0,scale=${VERIFY.w}:${VERIFY.h}`, '-q:v', '4', path.join(fd, `v_${String(i + 1).padStart(3, '0')}.jpg`)]);
+  const per = VERIFY.cols * VERIFY.rows, sheets = [];
+  for (let p = 0; p * per < shots.length; p++) {
+    const file = path.join(fd, `verify_${p + 1}.jpg`), n = Math.min(per, shots.length - p * per), rows = Math.ceil(n / VERIFY.cols);
+    await ffmpeg(ff, ['-start_number', String(p * per + 1), '-i', path.join(fd, 'v_%03d.jpg'), '-vf', `tile=${VERIFY.cols}x${rows}:padding=4:color=white`, '-frames:v', '1', '-q:v', '4', file]);
+    sheets.push(file);
+  }
+  for (const f of fs.readdirSync(fd)) if (/^v_\d+\.jpg$/.test(f)) fs.unlinkSync(path.join(fd, f));
+  return { sheets, items, how: `コマの一覧は ${VERIFY.cols} 列×${VERIFY.rows} 行で 1 枚。左上から右へ、行ごとに items[].frames の番号の順（1 枚目が 1〜${per}）。各コマは、その文で話す出来事の瞬間（video_t 秒）の出来上がった動画。文の内容がコマに映っているかを確かめ、合わなければ台本を直して作り直す（D137）` };
 }
 /** 既定の出力先: 録画と同じフォルダの「解説」フォルダに、録画の名前＋_解説.mp4 */
 export function defaultOut(r) {

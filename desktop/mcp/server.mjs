@@ -285,12 +285,12 @@ const TOOLS = [
   },
   {
     name: 'save_explain_script',
-    description: '解説動画の台本を保存する（ai-export/explain/<試合ID>/script.json）。形は get_explain_package の script_guide のとおり。場面ごとの seen（映像で確かめたこと）が空・場面の id が素材とそろわない・語尾に「のだ」がある・試合の勝敗を分けた前提（macro）が無い・指摘のある場面でその後の動きの確かめ（followup）が無い・これまでの解説と比べた新しい気づき（novelty）が無い、などは、理由つきのエラーで保存しない。保存したら make_explain_video で動画にする。',
+    description: '解説動画の台本を保存する（ai-export/explain/<試合ID>/script.json）。形は get_explain_package の script_guide のとおり。場面ごとの seen（映像で確かめたこと）が空・場面の id が素材とそろわない・語尾に「のだ」がある・試合の勝敗を分けた前提（macro）が無い・指摘のある場面でその後の動きの確かめ（followup）が無い・文に何秒の出来事か（at）が無い・at が映像で確かめた時刻でない・倒した／やられた等を言う文の時刻にその確かめが無い・これまでの解説と比べた新しい気づき（novelty）が無い、などは、理由つきのエラーで保存しない。保存したら make_explain_video で動画にする。',
     inputSchema: {
       type: 'object',
       properties: {
         id: { type: 'string', description: '試合の id' },
-        script: { type: 'object', description: '{ intro:[文], scenes:[{ id, seen:[映像で確かめたこと], narration:[文], take:[文], telop, skip? }], summary:{ points:[…], narration:[文] } }' }
+        script: { type: 'object', description: '{ intro:[{ text, at }], scenes:[{ id, seen:[{ t, text }], checks, narration:[{ text, at: 秒 か [始め, 終わり] }], take:[文], focus: 秒, telop, skip? }], summary:{ points:[…], narration:[文] }, macro, weapon, novelty }。at は文で話す出来事が映る秒（D137）' }
       },
       required: ['id', 'script'], additionalProperties: false
     }
@@ -317,6 +317,10 @@ async function explainTool(name, args) {
     let st = ex.readStatus(r.id, dir);
     if (st && st.state === 'rendering' && st.pid && !pidAlive(st.pid)) st = { ...st, state: 'failed', error: '作成の途中で止まりました（ログ: render.log）' };
     const content = [{ type: 'text', text: pretty({ ...pkg, video_file: ex.hasVideo(r) ? r.video.path : null, script_saved: fs.existsSync(path.join(wd, 'script.json')), video: st, script_guide: ex.SCRIPT_GUIDE }) }];
+    // D137: できた動画の照らし合わせ（文ごとに、話す出来事の瞬間のコマ）
+    if (st && st.state === 'done' && st.verify) for (const [i, f] of (st.verify.sheets || []).entries()) {
+      try { content.push({ type: 'text', text: `できた動画の照らし合わせ ${i + 1} 枚目（${st.verify.how}）` }, { type: 'image', data: fs.readFileSync(f).toString('base64'), mimeType: 'image/jpeg' }); } catch { /* 読めなければ文字だけ */ }
+    }
     for (const s of pkg.scenes) if (s.sheet) {
       try { content.push({ type: 'text', text: `場面 ${s.id} のコマの一覧（${s.sheet.layout}。時刻: ${s.sheet.times.join(', ')} 秒）` }, { type: 'image', data: fs.readFileSync(s.sheet.file).toString('base64'), mimeType: 'image/jpeg' }); } catch { /* 読めなければ文字だけ */ }
     }
