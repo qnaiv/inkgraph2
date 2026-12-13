@@ -1,0 +1,17 @@
+{
+  "source": "20261107_0130_ガチヤグラ_海女美術大学_bankara_open_勝ち.mp4",
+  "frame_space": "scale=1280:720",
+  "crop": { "x": 330, "y": 185, "w": 580, "h": 55 },
+  "note": "t はバトル開始(録画先頭から13.8秒)からの秒。enemy_kanmon2 の表示時刻は truth の到着/突破秒(203.4/230.1)と一致しない(表示の遅延、または truth が別の基準で測られているため) — 実際にバナーが読める瞬間をそのまま記録した。",
+  "items": [
+    { "file": "b_e_k1_reach.jpg", "t": 31, "team": "enemy", "kanmon": 1, "event": "reach", "text": "第1カンモンに到着された!" },
+    { "file": "b_e_k1_break.jpg", "t": 35, "team": "enemy", "kanmon": 1, "event": "break", "text": "第1カンモンを突破された!" },
+    { "file": "b_o_k1_reach.jpg", "t": 70.5, "team": "own", "kanmon": 1, "event": "reach", "text": "第1カンモンに到着した!" },
+    { "file": "b_o_k1_break.jpg", "t": 75, "team": "own", "kanmon": 1, "event": "break", "text": "第1カンモンを突破した!" },
+    { "file": "b_e_k2_reach.jpg", "t": 206, "team": "enemy", "kanmon": 2, "event": "reach", "text": "第2カンモンに到着された!", "note": "truth.reach_t=203.4 だが表示はt=206で確認" },
+    { "file": "b_e_k2_break.jpg", "t": 213, "team": "enemy", "kanmon": 2, "event": "break", "text": "第2カンモンを突破された!", "note": "truth.break_t=230.1 だが表示はt=213で確認" },
+    { "file": "n_death_hud.jpg", "t": 203.4, "team": null, "kanmon": null, "event": "none", "text": null, "note": "自分の死亡直後。カンモンのバナーは無く、のこりバッジ(59/42)のみ見える" },
+    { "file": "n_map_open.jpg", "t": 232, "team": null, "kanmon": null, "event": "none", "text": null, "note": "マップを開いていてバナー・のこりバッジとも隠れている" },
+    { "file": "n_plain.jpg", "t": 50, "team": null, "kanmon": null, "event": "none", "text": null, "note": "通常のゲームプレイ中、バナー表示なし" }
+  ]
+}
