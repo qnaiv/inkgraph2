@@ -162,6 +162,26 @@ export const SELF_CUES = {
   how_auto_decides: '自動判定はこれらの印のうち 2 つ以上が一致したものを記録にする（重みは較正前の初期値）。漏れも余分もある',
   sheet_too_small: 'コマの一覧（1 コマ 384×216）ではこれらの文字は読めない。言い切る前に get_frames の zoom で見る'
 };
+/** D131: ブキ辞書（docs/knowledge/weapons/*.md）の 1 行。{ name, range, paint, role } か null */
+export function weaponRow(name, dir = knowledgeDir()) {
+  const want = String(name || '').replace(/\s+/g, '');
+  if (!want) return null;
+  let files = []; try { files = fs.readdirSync(path.join(dir, 'weapons')).filter(f => f.endsWith('.md')); } catch { return null; }
+  for (const f of files) {
+    const md = fs.readFileSync(path.join(dir, 'weapons', f), 'utf8');
+    for (const l of md.split(/\r?\n/)) {
+      if (!l.startsWith('| ')) continue;
+      const c = cells(l);
+      if (c[0] && c[0].replace(/\s+/g, '') === want) return { name: c[0], range: c[1], paint: c[2], role: c[3], file: f };
+    }
+  }
+  return null;
+}
+/** D131: 指摘の優先の段（docs/knowledge/advice-priority.md の表の行） */
+export function priorityRows(dir = knowledgeDir()) {
+  let md = ''; try { md = fs.readFileSync(path.join(dir, 'advice-priority.md'), 'utf8'); } catch { return []; }
+  return md.split(/\r?\n/).filter(l => /^\| [1-9] \|/.test(l)).map(l => { const c = cells(l); return cut(`段${c[0]} ${c[1]}（${c[2]}）。例: ${c[3]}`, 260); });
+}
 /** D122: これまでの間違い（docs/knowledge/explain-lessons.md の表の行） */
 export function lessonRows(dir = knowledgeDir()) {
   let md = ''; try { md = fs.readFileSync(path.join(dir, 'explain-lessons.md'), 'utf8'); } catch { return []; }
@@ -182,7 +202,7 @@ export async function buildPackage(r) {
     scenes: scenes.map(strip).map(s => ({ ...s, auto: autoOf(r, s.clip) })),
     auto_totals: autoTotals(r),
     view_names: Object.fromEntries(ids.filter(v => tp.VIEW_NAMES[v]).map(v => [v, tp.VIEW_NAMES[v]])),
-    knowledge: { views, spec, stage: stageRow(r.stage, r.rule), weapon: 'この記録には自分のブキが入っていない。ブキの話は、コマで確かめて get_reference（weapon_dict）で引いたときだけ', self_cues: SELF_CUES, lessons: lessonRows() },
+    knowledge: { views, spec, stage: stageRow(r.stage, r.rule), weapon: 'この記録には自分のブキが入っていない。台本を書く前に、自分のブキを映像（試合開始の画面・結果画面・自分のイカランプ・スペシャルの種類）で確かめ、get_reference の weapon_dict で射程・塗り・役割を引いて、台本の weapon に書く。指摘はその役割に合わせる（D131）', self_cues: SELF_CUES, lessons: lessonRows(), priority: priorityRows() },
     note: '自動解析（facts・assess・self）は録画を見ずに数字から作った下書きで、ずれることがある。台本は scenes[].sheet のコマの一覧（と必要なら get_frames）で映像を見て書き、映像と食い違うときは映像を正とする。時刻はバトル開始からの秒。views・assess.basis の番号（K04 など）は資料の行を指す内部の印で、動画には出さない。look は録画のコマで確かめる時刻（get_frames）。facts の値だけが事実（seq は攻め合いの中のやられの順と、そのあとの人数。alive は「自チーム（自分を含む）v 相手」）。assess は資料の観点に当てはめた見立て（意見・次に試すこと・根拠の ID）で、knowledge にその観点の行（turning-points.md）・仕様の数値（splatoon3-spec.md）・ステージ辞書のこのルールの行がある。「最初」と言えるのは self_role が trigger_good／trigger_bad のときだけ（4 対 4 で始まった攻め合いの 1 人目）。has_downs=false の書き出しは味方・敵のやられ時刻が無く、自分のデス・キルと death_ctx の人数だけ。検出はずれることがある（reviewed=false は人が確認していない）。自分のキル・デスの記録にも漏れや数秒のずれがあり、記録に無いキルもあるので、誰が倒した・落ちた・その前後関係はコマで決める。「自分がやられた」は、自分の画面がやられた画面に変わった・操作が止まったのを映像で確かめたときだけ言い、見分けられなければ味方のこととして扱う（D121）。カンモンの situation.timing が measured でないときはカウントの読み取りが飛んでいて、止まっていた時間は分からない（0 秒での突破はゲームの仕様上ありえない）。scenes[].auto はその場面の自動判定の記録（自分のデス・キル・スペシャルの秒、自分のアイコンが×だった区間）、auto_totals は結果画面の数との比べ。自分のデス・キル・スペシャルを台本で言うときは、auto の記録と、knowledge.self_cues の決め手を get_frames の zoom で見た結果を照らし合わせて checks に書く（D122）。knowledge.lessons はこれまでの間違いなので、台本を書く前に読む。自分が落ちている間・マップを開いている間はカウントが読めず復活後に一気に飛ぶので、自分のデスをまたぐカンモンの秒数やカウントの前後関係は数字を使わない（D123）。'
   };
 }
@@ -215,8 +235,10 @@ export async function withSheets(r, pkg, opt = {}) {
 export const SCRIPT_GUIDE = [
   'いちばん大事: 台本は映像を見てから書く。素材の facts・assess・self は録画を見ずに数字から作った下書きで、やられの見落とし・人数のずれがある。場面ごとに scenes[].sheet のコマの一覧（4×3、時刻は sheet.times）を必ず見て、誰が落ちたか・自分が生きていたか・どこで何をしていたか・ヤグラやエリアがどうなっていたかを確かめる。細かいところは get_frames で見る。',
   '映像で確かめたことは、場面ごとに seen（時刻つきの短い文 1〜6 個。例「1分32秒 自分がヤグラ横で敵を1人倒す」）に書く。映像と facts が食い違うときは、映像ではっきり見えたこと（決め手）だけを正として narration・take を書き、食い違いを seen に「下書きでは〜だが、映像では〜」と残す。見えた気がするだけなら、どちらも言わない（D122）。映像で見ても流れが動いていない場面は skip: true にしてよい（残りが 1 つ以上）。',
-  '台本（script）の形: { "intro": ["文"]（1〜2文）, "scenes": [{ "id": "s1", "seen": ["文"], "checks": [{ "t": 秒, "kind": "self_death | self_kill | self_special", "record": true/false, "saw": "見たものと場所", "cue": "決め手", "verdict": "一致 | 映像で訂正 | 記録のみ | 不明" }], "narration": ["文"]（1〜3文。何が起きたか）, "take": ["文"]（1〜3文。見立て）, "telop": "20字以内。こうすべきという指摘", "skip": false }], "summary": { "points": ["20字以内"]（1〜3個。こうすべきという指摘）, "narration": ["文"]（1〜2文） }, "macro": { "decided_by": "文。試合の勝敗を大きく分けたこと", "evidence": ["時刻つきの文"]（1〜4個）, "point": "20字以内。前提・立ち回りとしてこうすべき", "none_reason": "大きな前提の問題が無いときだけ、その理由" } }。指摘（telop・take）のある場面には "followup": { "t": 秒, "to": 秒, "saw": "その後の動き", "did": "していない | 一部した | した" } も書く（D130）',
+  '台本（script）の形: { "intro": ["文"]（1〜2文）, "scenes": [{ "id": "s1", "seen": ["文"], "checks": [{ "t": 秒, "kind": "self_death | self_kill | self_special", "record": true/false, "saw": "見たものと場所", "cue": "決め手", "verdict": "一致 | 映像で訂正 | 記録のみ | 不明" }], "narration": ["文"]（1〜3文。何が起きたか）, "take": ["文"]（1〜3文。見立て）, "telop": "20字以内。こうすべきという指摘", "skip": false }], "summary": { "points": ["20字以内"]（1〜3個。こうすべきという指摘）, "narration": ["文"]（1〜2文） }, "macro": { "decided_by": "文。試合の勝敗を大きく分けたこと", "evidence": ["時刻つきの文"]（1〜4個）, "point": "20字以内。前提・立ち回りとしてこうすべき", "none_reason": "大きな前提の問題が無いときだけ、その理由", "tier": 段の番号, "skipped": ["上の段ごとに、できていた・当てはまらない理由"] }, "weapon": { "name": "自分のブキ名（資料の表記）", "from": "映像のどこで確かめたか" } }。指摘（telop・take）のある場面には "followup": { "t": 秒, "to": 秒, "saw": "その後の動き", "did": "していない | 一部した | した" } も書く（D130）',
   'いちばん先に試合全体を見る（D130）: 場面ごとの細かい操作（ミクロ）より、試合の勝敗を大きく分けた前提や立ち回り（マクロ）を優先して指摘する。手順: (1) 素材の flow・match と、試合全体のコマ（get_frames で 15〜20 秒おきに zoom:count。カウント・人数・残り時間）を見て、どの時間帯にカウント差がついたか・リードが入れ替わったかを決める。(2) その時間帯に何が起きていたかを見る（人数不利のまま取りに行って落ち続けた、有利を目標に変えなかった、打開の人数がそろわなかった、確保したあと抑えずすぐ取り返された、リード中に無理に前へ出た、スペシャルを合わせなかった など。knowledge.views と turning-points.md の観点、ステージ辞書のこのルールの行に照らす）。(3) macro に、勝敗を分けたこと（decided_by）、その根拠を時刻つきで（evidence）、前提としてこうすべき（point）を書く。point は summary.points の先頭に入り、intro と summary.narration もこの話から入る。(4) 大きな前提の問題が見当たらない（勝敗が終盤の一瞬で決まった、など）ときだけ、point を空にして none_reason に理由を書き、場面ごとのミクロな指摘にする。終盤の 1 場面の操作だけを見て「こうすべき」と言う前に、そもそもそこまで追い込まれた理由を探す。',
+  '指摘は優先の段の順に決める（D131）: knowledge.priority（advice-priority.md）の段 1 から順に、その試合でできていたかを映像で確かめ、できていなかった段のうち一番上のものを macro.point にする。macro.tier にその段の番号、macro.skipped に上の段ごとに「できていた・当てはまらない」理由を 1 つずつ書く（段 3 なら 2 個）。どの段にも問題が無いときは none_reason と、全部の段の skipped。',
+  '自分のブキの役割に合わせる（D131）: 自分のブキを映像で確かめ、get_reference の weapon_dict で射程・塗り・役割を引いて weapon に書く。指摘はその役割に合うものだけ。塗りが「弱」のブキ（ブラスターなど）に「塗りに回ろう」「塗り合いをしよう」は的外れ（塗り合えば負ける）なので、倒して人数有利を作る・塗れる味方が塗る間に抑える、のような役割に合う指摘にする。後衛・長射程に「前に詰めよう」も同じ。辞書の値が「未確定」なら、その値に頼る指摘はしない。',
   '指摘する前に、その後の動きを確かめる（D130）: telop・take で「〜しよう」「〜すべき」と言う行動を、キミがすでにしていたら指摘にならない。指摘を書く場面では、きっかけのあと（少なくとも 5 秒、場面の終わりまで）をコマで見て、followup に その間（t〜to）・見た動き（saw）・did（していない／一部した／した）を書く。did が「した」なら、その指摘は書かない（間に合わなかった理由、たとえば人数・時間・距離が足りなかったことを、前提の問題として macro か別の指摘にする）。「一部した」なら「もっと早く」「もう1人と合わせて」のように、足りなかったところだけを言う。「していない」のときだけ、そのまま指摘してよい。指摘しても結果は変わらなかったと見えるとき（残り時間・人数でもう間に合わない）は、その場面の操作より前提を指摘する。',
   '書く前に knowledge.lessons（これまでの間違い）を読む。どれも「見えた気がすること」を決め手を確かめずに言い切ったか、記録と映像を照らし合わせなかったのが原因。',
   '自分（キミ）のデス・キル・スペシャルを intro・narration・take・telop・summary で言うときは、その場面の checks に 1 つずつ書く（D122）。手順: (1) scenes[].auto の記録（self_deaths・self_kills・self_specials の秒）と auto_totals を見る。(2) その秒の前後を get_frames の zoom で見る。knowledge.self_cues の決め手（自分のデス＝相手のブキ名つきの「〈ブキ名〉でやられた!」か「復活まであと◯秒」か自分のイカランプの×。自分がホコを持っている＝自分のイカランプのホコ印。自分のキル＝「たおした」の通知 zoom:notice。自分のスペシャル＝右上のゲージ zoom:gauge）が映っているか。(3) record は auto にその秒の記録があるか（前後 3 秒）、saw は見たものと画面の場所、verdict は 一致（記録があり、決め手も見えた。cue にその決め手）・映像で訂正（記録と違うが決め手がはっきり映っている。cue にその決め手）・記録のみ（記録はあるが映像で決め手が見えない。言ってよいが責める見立てにはしない）・不明（言わない）。記録を無視しない: 記録に無いのに弱い印（アイコンの×・誰かが倒れた）だけで「自分が」と言わない。記録にあるのに映像で見えないだけで消さない。相手に×が付いたのに「たおした!」の通知が無いときはアシストか味方のキルなので、「キミが倒した」ではなく「倒すのに絡んだ」くらいにする（D123）。ホコ・ヤグラ・エリア・アサリをどちらのチームが持っている・進めているかは、分析の土台なので場面ごとに必ず決める（D127・D128）: (1) scenes[].auto.count の moved（own＝自チームの数字が減った・enemy＝相手・both・none＝どちらも減っていない）を見る。ホコ・ヤグラは最高記録を超えるまでカウントが減らないので、none でも「止まっていた」とは限らない（D129）。(2) get_frames の zoom:count で場面の初めと終わりのトラックの印と「のこり」を見る（左が自チーム）。印がどちら向きに動くと自チームの前進かは、自チームの数字が実際に減った場面で確かめる。(3) ホコは「ガチホコを うばった!」（味方が取った）と「うばわれた!」（相手が取った）の文字、ヤグラは進む道の光の色、持っている人・エリアの色を自分のインクの色と比べる。(4) 決まったら checks に kind: obj_enemy か obj_own、cue に決め手（確保の文字・目標の色・トラックの位置の動き・カウントの数字の動き）を書く。「奪い合いで止まっていた」と言うのは、トラックの印も動かず、色も入れ替わっていたときだけ。',
@@ -228,6 +250,7 @@ export const SCRIPT_GUIDE = [
   '自分のキル・デスの記録には漏れや数秒のずれがある（記録に無いキルもある）。自分が倒した・落ちた、その順番、カンモン突破やエリア確保の前か後かは、必ずコマで見てから言う。記録だけで「突破の瞬間に落ちていた」「味方が突破してくれた」のように前後関係や誰の手柄かを決めない。',
   '「自分（キミ）がやられた」と言ってよいのは、映像で自分だと確かめられたときだけ。自分の画面がやられた画面に切り替わる（倒した相手が映り、そのあと復活を待つ）、自分の操作が止まる、のどちらかが見えること。画面上の人数のアイコンに×が付いた・近くで誰かがやられた、だけでは味方かもしれない。見分けられないときは「味方がやられた」と言うか、触れない。記録（facts・self）に自分のデスが無い時刻で自分がやられたと言うのは、上の確かめができたときだけにし、seen にその根拠（何が映っていたか）を書く。',
   'カンモンは乗ってカンモンの数字を減らさないと突破できないので、「0秒で突破」のようなことはありえない。situation.timing が measured でないときはカウントの読み取りが飛んでいて、止まっていた時間は分からないので、秒数は言わない（break_between は突破がその間のどこかという意味）。ゲームの仕様に合わない数字が素材にあったら、言わずに映像で確かめる。',
+  '動画を渡したら、必ずユーザーに感想を聞く（D131）: 的外れな指摘・事実の間違い・分かりにくいところが無かったか。指摘をもらったら、なぜ間違えたかを explain-lessons.md に 1 行足し、決まりを DECISIONS.md に D 番号で残し、観点・優先の段・ブキやステージの辞書を直してから作り直す。',
   'scenes の id は素材の scenes と同じものを、同じ順で全部（使わない場面は skip: true）。全体で 1〜2 分（全部で 15〜20 文）に収める。ステージ名・ブキ名は get_reference の資料の表記に合わせる。'
 ].join('\n');
 const clampStr = (s, n) => [...String(s ?? '').replace(/[\r\n]+/g, ' ').trim()].slice(0, n).join('');
@@ -311,6 +334,11 @@ export function normalizeScript(script, pkg, { draft = false } = {}) {
   }
   if ([...all, ...scenes.map(x => x.telop)].some(zeroKanmon)) throw new Error('カンモンを「0秒」「一瞬」で突破する、はゲームの仕様上ありえません（D120）。カウントの読み取りが飛んだ数字なので、秒数は言わずに映像で確かめた内容で書いてください');
   const macro = draft ? null : normMacro(script.macro);
+  const weapon = draft ? null : normWeapon(script.weapon);
+  if (weapon && weapon.paint === '弱') {
+    const adv = [...(macro && macro.point ? [macro.point] : []), ...strList(sm.points, 3, 20), ...scenes.flatMap(x => [x.telop, ...x.take])].filter(t => PAINT_ADVICE.test(String(t)));
+    if (adv.length) throw new Error(`${weapon.name}は塗りが「弱」（ブキ辞書）なので、「${adv[0]}」のような塗りに回る指摘は的外れです。倒して人数有利を作る・塗れる味方が塗る間に抑える、のように役割（${weapon.role}）に合う指摘にしてください（D131）`);
+  }
   let points = strList(sm.points, 3, 20);
   if (macro && macro.point) points = [macro.point, ...points.filter(x => x !== macro.point)].slice(0, 3);
   if (!draft) {
@@ -318,7 +346,7 @@ export function normalizeScript(script, pkg, { draft = false } = {}) {
     const loose = points.filter(x => !ok.has(x));
     if (loose.length) throw new Error(`summary.points の「${loose.join('」「')}」は、macro.point か、followup で確かめた場面の telop のどれかと同じ言葉にしてください。その後の動きを確かめていない指摘はまとめに出しません（D130）`);
   }
-  return { format: SCRIPT_FORMAT, id: pkg.id, draft: !!draft, intro: strList(script.intro, 2, 120), scenes, summary: { points, narration: strList(sm.narration, 2, 120) }, ...(macro ? { macro } : {}) };
+  return { format: SCRIPT_FORMAT, id: pkg.id, draft: !!draft, intro: strList(script.intro, 2, 120), scenes, summary: { points, narration: strList(sm.narration, 2, 120) }, ...(macro ? { macro } : {}), ...(weapon ? { weapon } : {}) };
 }
 // D130: 指摘した行動を、その後すでにしていなかったか
 export const FOLLOWUP_DID = ['していない', '一部した', 'した'];
@@ -339,7 +367,22 @@ function normMacro(m) {
   if (!decided_by) throw new Error('macro.decided_by に、試合の勝敗を大きく分けたことを書いてください（D130）');
   if (!evidence.length) throw new Error('macro.evidence に、試合全体のコマやカウントで見た根拠を時刻つきで書いてください（D130）');
   if (!point && !none_reason) throw new Error('macro.point（前提・立ち回りとしてこうすべき）か、大きな前提の問題が無いなら macro.none_reason を書いてください（D130）');
-  return { decided_by, evidence, point, ...(point ? {} : { none_reason }) };
+  const tiers = priorityRows().length || 5, tier = Number(m.tier), skipped = strList(m.skipped, 8, 120);
+  if (point) {
+    if (!Number.isInteger(tier) || tier < 1 || tier > tiers) throw new Error(`macro.tier に、macro.point が優先の段（knowledge.priority）の何段目かを 1〜${tiers} で書いてください（D131）`);
+    if (skipped.length < tier - 1) throw new Error(`macro.point は段 ${tier} なので、macro.skipped に上の段（段 1〜${tier - 1}）それぞれについて「できていた・当てはまらない」理由を書いてください。上の段から順に確かめます（D131）`);
+  } else if (skipped.length < tiers) throw new Error(`macro.none_reason のときは、macro.skipped に段 1〜${tiers} それぞれ、できていた・当てはまらない理由を書いてください（D131）`);
+  return { decided_by, evidence, point, ...(point ? { tier, skipped: skipped.slice(0, tier - 1) } : { none_reason, skipped }) };
+}
+// D131: 自分のブキと、その役割に合わない指摘
+const PAINT_ADVICE = /塗(り|っ)[^。、！？!?]{0,6}?(に回|に行|合いを|合おう|広げよう|返そう|て確保|ていこう|ておこう|よう|べき)|塗りに回|塗り合いをしよう|塗って確保/;
+function normWeapon(w) {
+  if (!w || typeof w !== 'object' || !clampStr(w.name, 30)) throw new Error('weapon（{ name, from }）に、映像で確かめた自分のブキ名と、どこで確かめたかを書いてください。指摘をブキの役割に合わせるためです（D131）');
+  const name = clampStr(w.name, 30), from = clampStr(w.from, 80);
+  if (!from) throw new Error('weapon.from に、自分のブキを映像のどこで確かめたかを書いてください（D131）');
+  const row = weaponRow(name);
+  if (!row) throw new Error(`weapon.name「${name}」がブキ辞書にありません。get_reference の weapon_dict の表記に合わせてください（D131）`);
+  return { name: row.name, from, range: row.range, paint: row.paint, role: row.role };
 }
 
 // 台本が無いときの下書き（--draft。映像を見ていない確かめ用。ため口で、語尾に「のだ」は付けない。見立ては assess.key ごとの言い方）

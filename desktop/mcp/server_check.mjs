@@ -234,10 +234,11 @@ try {
   const zero = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 敵を倒す'], narration: ['カンモンを0秒で突破されたね。'] }, { id: 's2', seen: ['2分 落ちる'], narration: ['b'] }], summary: {} } } });
   check(zero.result.isError === true && toolText(zero).includes('0秒'), '(43e) save_explain_script: カンモンを 0 秒で突破、のような仕様に合わない言い方は保存しない', toolText(zero));
   // D122: 自分のデス・キル・スペシャルは、自動判定の記録と映像の決め手を照らし合わせた checks があるときだけ言える
-  check(pk.scenes[1].auto && pk.scenes[1].auto.self_deaths.includes(120) && pk.scenes[0].auto.self_kills.includes(40.2) && pk.auto_totals.record.deaths === 1 && pk.knowledge.self_cues && pk.knowledge.self_cues.self_death.includes('復活') && pk.knowledge.lessons.length >= 3 && pk.script_guide.includes('checks'), '(43f) get_explain_package: 場面ごとの自動判定の記録・結果画面との比べ・見分け方・これまでの間違いを渡す', JSON.stringify({ auto: pk.scenes.map(x => x.auto), tot: pk.auto_totals, les: (pk.knowledge.lessons || []).length }));
+  check(pk.scenes[1].auto && pk.scenes[1].auto.self_deaths.includes(120) && pk.scenes[0].auto.self_kills.includes(40.2) && pk.auto_totals.record.deaths === 1 && pk.knowledge.self_cues && pk.knowledge.self_cues.self_death.includes('復活') && pk.knowledge.lessons.length >= 3 && pk.knowledge.priority.length === 5 && pk.knowledge.priority[0].includes("段1") && pk.script_guide.includes('checks'), '(43f) get_explain_package: 場面ごとの自動判定の記録・結果画面との比べ・見分け方・これまでの間違いを渡す', JSON.stringify({ auto: pk.scenes.map(x => x.auto), tot: pk.auto_totals, les: (pk.knowledge.lessons || []).length }));
   check(String(pk.auto_totals.note).includes('K+A') && pk.knowledge.self_cues.self_kill.includes('アシスト') && pk.knowledge.self_cues.count_hidden && pk.knowledge.lessons.some(l => l.includes('通知')) && pk.script_guide.includes('倒すのに絡んだ'), '(43m) get_explain_package: K+A と記録のキルの差・キルとアシストの見分け・カウントが読めない間を渡す (D123)', JSON.stringify({ note: pk.auto_totals.note, kill: pk.knowledge.self_cues.self_kill }));
-  const MACRO = { decided_by: '2分前後に人数不利のまま取りに行って落ち続け、カウント差がついた', evidence: ['1分50秒〜2分20秒 3対4で2回続けて落ちる'], point: '不利なら下がって4人で戻る' };
-  const sc22 = (s2) => ({ intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 敵を倒す'], narration: ['a'] }, { id: 's2', seen: ['2分 落ちる'], ...s2 }], summary: {}, macro: MACRO });
+  const MACRO = { decided_by: '2分前後に人数不利のまま取りに行って落ち続け、カウント差がついた', evidence: ['1分50秒〜2分20秒 3対4で2回続けて落ちる'], point: '不利なら下がって4人で戻る', tier: 1 };
+  const WEAPON = { name: 'わかばシューター', from: '試合開始の画面と結果画面の自分の行' };
+  const sc22 = (s2) => ({ intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 敵を倒す'], narration: ['a'] }, { id: 's2', seen: ['2分 落ちる'], ...s2 }], summary: {}, macro: MACRO, weapon: WEAPON });
   const noChk = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ narration: ['キミがここで落ちちゃったね。'] }) } });
   check(noChk.result.isError === true && toolText(noChk).includes('checks'), '(43g) save_explain_script: 自分のデスを言うのに確かめ（checks）が無ければ保存しない', toolText(noChk));
   const advice = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ narration: ['キミが落ちないように下がろう。'] }) } });
@@ -275,7 +276,7 @@ try {
   check(!byText.result.isError, '(43z) save_explain_script: カウントが減っていなくても、「ガチホコを うばった!」の文字で味方が持っていたと言える (D129)', toolText(byText));
   const teamAdvice = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ narration: ['相手にホコを持たせないように前で止めよう。'] }) } });
   check(!teamAdvice.result.isError, '(43w) save_explain_script: 「持たせないように」のような助言はどちらのチームかの話として扱わない (D127)', toolText(teamAdvice));
-  const script = { intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 自分が敵を倒す'], narration: ['先に敵を倒した。'], telop: '倒したら目標へ' }, { id: 's2', seen: ['2分 自分が落ちる'], narration: ['先に落ちた。'] }], summary: { points: ['倒したら目標へ'], narration: ['おわり。'] }, macro: MACRO };
+  const script = { intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 自分が敵を倒す'], narration: ['先に敵を倒した。'], telop: '倒したら目標へ' }, { id: 's2', seen: ['2分 自分が落ちる'], narration: ['先に落ちた。'] }], summary: { points: ['倒したら目標へ'], narration: ['おわり。'] }, macro: MACRO, weapon: WEAPON };
   script.scenes[0].followup = { t: 40, to: 50, saw: '40〜50秒 倒したあと、エリアには行かず敵陣の奥へ進む', did: 'していない' };
   const noMacro = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { ...script, macro: undefined } } });
   check(noMacro.result.isError === true && toolText(noMacro).includes('macro'), '(43aa) save_explain_script: 試合の勝敗を分けた前提（macro）が無い台本は保存しない (D130)', toolText(noMacro));
@@ -285,10 +286,21 @@ try {
   check(already.result.isError === true && toolText(already).includes('すでに'), '(43ac) save_explain_script: その後すでにしていた行動は指摘にしない (D130)', toolText(already));
   const loose = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { ...script, summary: { points: ['もっと塗ろう'], narration: ['おわり。'] } } } });
   check(loose.result.isError === true && toolText(loose).includes('summary.points'), '(43ad) save_explain_script: 確かめていない指摘はまとめに出さない (D130)', toolText(loose));
+  const tier3 = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { ...script, macro: { ...MACRO, tier: 3, skipped: ['人数と目標の扱いはできていた'] } } } });
+  check(tier3.result.isError === true && toolText(tier3).includes('skipped'), '(43ae) save_explain_script: 下の段を指摘するなら、上の段ごとにできていた理由が要る（優先順に確かめる） (D131)', toolText(tier3));
+  const noWeapon = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { ...script, weapon: undefined } } });
+  check(noWeapon.result.isError === true && toolText(noWeapon).includes('weapon'), '(43af) save_explain_script: 自分のブキを確かめていない台本は保存しない (D131)', toolText(noWeapon));
+  const badWeapon = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { ...script, weapon: { name: 'スプラシューター改', from: '結果画面' } } } });
+  check(badWeapon.result.isError === true && toolText(badWeapon).includes('ブキ辞書にありません'), '(43ag) save_explain_script: ブキ辞書に無いブキ名は保存しない (D131)', toolText(badWeapon));
+  const paintTelop = '倒したら塗りに回ろう';
+  const weakPaint = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { ...script, weapon: { name: 'ノヴァブラスターネオ', from: '結果画面' }, scenes: [{ ...script.scenes[0], telop: paintTelop }, script.scenes[1]], summary: { points: [paintTelop], narration: ['おわり。'] } } } });
+  check(weakPaint.result.isError === true && toolText(weakPaint).includes('的外れ'), '(43ah) save_explain_script: 塗りの弱いブキに「塗りに回ろう」は言わない (D131)', toolText(weakPaint));
+  const strongPaint = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { ...script, scenes: [{ ...script.scenes[0], telop: paintTelop }, script.scenes[1]], summary: { points: [paintTelop], narration: ['おわり。'] } } } });
+  check(!strongPaint.result.isError, '(43ai) save_explain_script: 塗りの強いブキなら「塗りに回ろう」と言える (D131)', toolText(strongPaint));
   const ok = jsonOf(toolText(await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script } })));
   check(ok.scenes === 2 && ok.sentences === 4 && fs.existsSync(ok.saved), '(44) save_explain_script: 保存して文の数を返す', JSON.stringify(ok));
   const saved44 = JSON.parse(fs.readFileSync(ok.saved, 'utf8'));
-  check(saved44.summary.points[0] === MACRO.point && saved44.macro && saved44.scenes[0].followup.did === 'していない', '(44b) save_explain_script: 前提の指摘（macro.point）がまとめの先頭に入り、確かめが残る (D130)', JSON.stringify({ p: saved44.summary.points, m: saved44.macro }));
+  check(saved44.summary.points[0] === MACRO.point && saved44.macro && saved44.scenes[0].followup.did === 'していない' && saved44.weapon.paint === '強' && saved44.macro.tier === 1, '(44b) save_explain_script: 前提の指摘（macro.point）がまとめの先頭に入り、確かめが残る (D130)', JSON.stringify({ p: saved44.summary.points, m: saved44.macro }));
   const nv = await s5.call('tools/call', { name: 'make_explain_video', arguments: { id: 'x0' } });
   check(nv.result.isError === true && toolText(nv).includes('見つかりません'), '(45) make_explain_video: 録画が無い試合は作らない', toolText(nv).slice(0, 60));
   if (hasFf) {
