@@ -209,11 +209,15 @@ export function series(rows, opts = {}) {
       if (w.length) { const c = {}; w.forEach(x => c[x] = (c[x] || 0) + 1); o = Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; }
       return { t: r.t, count_own: 100 - ro[i], count_enemy: 100 - re[i], diff: re[i] - ro[i], owner: o, ...E(i) }; }); }
   const mk = rows.filter(r => r.marker && r.marker.owner); let prev = 'neutral';
+  const moved = (v, i) => { for (let j = i; j >= 1 && grid[i].t - grid[j].t <= 2; j--) if (v[j] < v[j - 1]) return true; for (let j = i + 1; j < v.length && grid[j].t - grid[i].t <= 2; j++) if (v[j] < v[j - 1]) return true; return false; };
   return grid.map((r, i) => { const w = mk.filter(x => Math.abs(x.t - r.t) <= win + 1e-9); let o = null;
     if (w.length) { const c = {}; w.forEach(x => c[x.marker.owner] = (c[x.marker.owner] || 0) + 1); const mx = Math.max(...Object.values(c));
       let best = null, bd = Infinity; for (const x of w) if (c[x.marker.owner] === mx) { const d = Math.abs(x.t - r.t); if (d < bd) { bd = d; best = x; } } o = best.marker.owner; }
     else if (hold > 0) { let last = null; for (const x of mk) if (x.t <= r.t) last = x; else break; if (last && r.t - last.t <= hold) o = prev; }
-    if (!o) o = 'neutral'; prev = o;
+    if (!o) o = 'neutral';
+    // のこりが減るのは乗っている側だけ（戻されても減らない）。片方だけが前後 2 秒で減っていれば、印の色よりそちらを信じる
+    const dO = moved(ro, i), dE = moved(re, i); if (dO !== dE) o = dO ? 'own' : 'enemy';
+    prev = o;
     return { t: r.t, count_own: 100 - ro[i], count_enemy: 100 - re[i], diff: re[i] - ro[i], owner: o, ...E(i) }; });
 }
 export function at(S, t) { if (!S.length) return null; let b = S[0]; for (const s of S) if (Math.abs(s.t - t) < Math.abs(b.t - t)) b = s; return b; }

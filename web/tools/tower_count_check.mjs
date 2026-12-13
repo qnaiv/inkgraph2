@@ -60,6 +60,10 @@ const isMono = a => a.every((x, i) => i === 0 || x <= a[i - 1]);
   check(drop(O, 280, 290) <= 5, '(6c) 自チームが最後に 42→30 と進む所も同じ', `最大の一度の減り=${drop(O, 280, 290)}（直す前は 12）`);
   const keep = [39, 45, 50, 57, 60, 66, 71].every(t => at(E, t) === 65);
   check(keep, '(6d) 65 と 55 が交互に読める所で、55 に下げない（先の読みの 3 割超が 65 なら読み違いとみる）', [39, 45, 50, 57, 60, 66, 71].map(t => `${t}:${at(E, t)}`).join(' '));
-  check(at(O, 300) === 30 && at(E, 300) === 33, '(6e) 最後ののこりは 30 対 33', `${at(O, 300)} 対 ${at(E, 300)}`); }
+  check(at(O, 300) === 30 && at(E, 300) === 33, '(6e) 最後ののこりは 30 対 33', `${at(O, 300)} 対 ${at(E, 300)}`);
+  const full = { o: 'own', e: 'enemy', n: 'neutral' }, S = series(d.rows.map(r => ({ t: r.t, own: r.own, enemy: r.enemy, grid: true, marker: r.o ? { owner: full[r.o] } : null })));
+  const share = (a, b, who) => { const w = S.filter(s => s.t >= a && s.t <= b); return w.filter(s => s.owner === who).length / w.length; };
+  const sh = [[15, 38, 'enemy'], [63, 88, 'own'], [199, 222, 'enemy'], [283, 290, 'own']].map(([a, b, who]) => [a, b, who, share(a, b, who)]);
+  check(sh.every(x => x[3] >= 0.8), '(6f) 乗っているチーム: 敵の第 1 カンモン前後（印が読めない秒が多い）も敵と分かる（のこりが減っている側を優先）', sh.map(x => `${x[0]}-${x[1]}秒 ${x[2]} ${Math.round(x[3] * 100)}%`).join(' ')); }
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED'); process.exit(fails ? 1 : 0);
