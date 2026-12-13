@@ -228,7 +228,7 @@ const TOOLS = [
   },
   {
     name: 'get_analysis',
-    description: '試合の検出の根拠を返す: ルール/マッチタイプをどう決めたか（ソフトの読み・出どころ・YOLO との食い違い mode_guess/yolo_disagree）、タイマーの位置 hud_layout（トリカラは tricolor）、「のこり」が読めた割合 count_evidence、カウントの推移、デス/キル（from〜to の秒で絞れる）。ルールの誤判定やカウントの読み違いを調べるときに使う。',
+    description: '試合の検出の根拠を返す: ルール/マッチタイプをどう決めたか（ソフトの読み・出どころ・YOLO との食い違い mode_guess/yolo_disagree）、タイマーの位置 hud_layout（トリカラは tricolor）、「のこり」が読めた割合 count_evidence、カウントの推移、ヤグラ・ホコ・エリアを持っているチームの区間 holder、味方・相手がやられた時刻 lamp_deaths、デス/キル（from〜to の秒で絞れる）。ルールの誤判定やカウントの読み違いを調べるときに使う。',
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, from: { type: 'number', description: 'バトル開始からの秒（始め）' }, to: { type: 'number', description: 'バトル開始からの秒（終わり）' } }, required: ['id'], additionalProperties: false }
   },
   {
@@ -310,7 +310,7 @@ async function callTool(name, args = {}) {
       const r = needRecord(args.id), from = Number.isFinite(num(args.from)) ? num(args.from) : -Infinity, to = Number.isFinite(num(args.to)) ? num(args.to) : Infinity;
       if (!r.diag) return fail('この試合の書き出しには検出の根拠がありません（古い書き出しです）。InkGraph を起動すると更新されます。');
       const deaths = Array.isArray(r.death_ctx) && r.death_ctx.length ? r.death_ctx.filter(d => inRange(d.t, from, to)) : (r.deaths || []).filter(t => inRange(t, from, to)).map(t => ({ t }));
-      return text(pretty({ id: r.id, created: r.created, rule: r.rule, match_type: r.match_type, stage: r.stage, battle_sec: r.battle_sec, diag: r.diag, count_series_columns: ['バトル開始からの秒', '自チームのカウント', '相手のカウント', '1 なら推定（画面のカウントが読めなかった区間を前後の値でつないだ。到着・突破の時刻の根拠にしない）'], count_series: (r.count_series || []).filter(x => inRange(x[0], from, to)), deaths, kills: (r.kills || []).filter(t => inRange(t, from, to)), tags: r.tags }));
+      return text(pretty({ id: r.id, created: r.created, rule: r.rule, match_type: r.match_type, stage: r.stage, battle_sec: r.battle_sec, diag: r.diag, count_series_columns: ['バトル開始からの秒', '自チームのカウント', '相手のカウント', '1 なら推定（画面のカウントが読めなかった区間を前後の値でつないだ。到着・突破の時刻の根拠にしない）'], count_series: (r.count_series || []).filter(x => inRange(x[0], from, to)), holder: Array.isArray(r.holder) ? r.holder.filter(x => x[1] >= from && x[0] <= to) : null, holder_columns: ['開始秒', '終了秒', 'own=自チーム / enemy=相手 / none=誰も持っていない（ヤグラは乗っている、エリアは取っている）'], lamp_deaths: r.lamp_deaths ? { ally: r.lamp_deaths.ally.filter(x => inRange(x[0], from, to)), enemy: r.lamp_deaths.enemy.filter(x => inRange(x[0], from, to)) } : null, deaths, kills: (r.kills || []).filter(t => inRange(t, from, to)), tags: r.tags }));
     }
     if (name === 'get_corrections') {
       const recs = loadRecords();

@@ -50,4 +50,14 @@ function frame(own, enemy, style, dy = 7) {
 check(isAreaRule('ガチエリア') && !isAreaRule('ガチヤグラ') && !isAreaRule(null) && !isTowerRule('ガチエリア'), '(10) ルールの判定: エリアはヤグラ用の読み取りを使わない');
 check(isAsariRule('ガチアサリ') && !isAsariRule('ガチエリア') && !isAsariRule(null) && !isAreaRule('ガチアサリ') && !isHokoRule('ガチアサリ') && !isTowerRule('ガチアサリ'), '(11) D112: ガチアサリは、エリアと同じパネルの読み取りを使う（ルールの判定は別）');
 
+
+// D132: エリアを取っているチーム。取っている側のパネルがそのチームの色で塗られる（クサヤ温泉 1 試合の 15 枚。PC で録画から切り出し、人が確かめた値）
+{
+  const { holderFrames } = await import('./lib/holder_bands.mjs'); const { areaHolder } = await import('../src/core/area_count.js');
+  const bad = []; for (const m of holderFrames('area_holder')) { const b = areaHolder(m.fr, m.th), got = b ? (b.owner === 'neutral' ? 'none' : b.owner) : null; if (got !== m.holder) bad.push(`${m.file} ${m.holder}→${got}`); }
+  check(bad.length === 0, '(D132a) パネルの色で、取っているチーム（自・相手・誰も）が 15 枚とも分かる', bad.join(', '));
+  const rows = [0, 1, 2, 3, 4, 5].map(t => ({ t, own: [100, 99, 98, 97, 97, 97][t], enemy: 100, grid: true, marker: { owner: ['neutral', 'own', 'own', 'own', 'enemy', 'enemy'][t] } }));
+  const S = areaSeries(rows).map(s => s.owner[0]).join(''), A = areaSeries(rows, 5, { holder: false }).every(s => s.owner === 'neutral');
+  check(S.slice(1, 4) === 'ooo' && A, '(D132b) 秒ごとの取っているチーム。アサリ（holder: false）は読まない', S);
+}
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nALL PASSED'); process.exit(fails ? 1 : 0);

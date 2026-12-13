@@ -70,8 +70,8 @@ const isMono = a => a.every((x, i) => i === 0 || x <= a[i - 1]);
 
 // (7) D130: バッジの数字の読み。海女美 2 試合の録画から切り出したバッジ（人が読んだ値つき）で、読み違いが 0、読めた数が 8 割以上
 {
-  const B = JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL('./fixtures/tower_count/badge_crops.json.gz', import.meta.url))));
-  let ok = 0, bad = []; for (const b of B) { const px = Buffer.from(b.px, 'base64'), n = b.w * b.h, r = new Uint8Array(n), g = new Uint8Array(n), bl = new Uint8Array(n);
+  const B = JSON.parse(fs.readFileSync(new URL('./fixtures/tower_count/badge_crops.json', import.meta.url))), RAW = zlib.gunzipSync(fs.readFileSync(new URL('./fixtures/tower_count/badge_crops.raw.gz', import.meta.url)));
+  let ok = 0, bad = []; for (const b of B) { const n = b.w * b.h, px = RAW.subarray(b.off, b.off + n * 3), r = new Uint8Array(n), g = new Uint8Array(n), bl = new Uint8Array(n);
     for (let j = 0; j < n; j++) { r[j] = px[j * 3]; g[j] = px[j * 3 + 1]; bl[j] = px[j * 3 + 2]; }
     const v = readBadge(null, { w: b.w, h: b.h, r, g, b: bl }); if (v === b.truth) ok++; else if (v !== null) bad.push(`${b.file} ${b.side} ${b.truth}→${v}`); }
   check(bad.length === 0, '(7a) バッジの数字の読み違いがない', bad.join(', '));
