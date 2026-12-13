@@ -1,0 +1,133 @@
+{
+  "note": "画面上部(1280x720のy0-240、全幅)のjpgと同時刻の全画面(640x360、低画質)のペア。holderは前後の文脈も見て目で確かめた値。howは何で分かったかの根拠。チームの色は試合ごとにランダムなので固定できない。",
+  "items": [
+    {
+      "file": "mahiA_t32_header.jpg",
+      "full": "mahiA_t32_full.jpg",
+      "source": "マヒマヒリゾート&スパ 20261103_2312_bankara_open_勝ち(own=金/黄,enemy=紫)",
+      "t": 32,
+      "holder": "own",
+      "how": "「ガチホコをうばった!」表示と同時に、自チーム(金)の丸いバリアで味方(しんかいのチュウトロ)が持ち運んでいるのが見える"
+    },
+    {
+      "file": "mahiA_t36_header.jpg",
+      "full": "mahiA_t36_full.jpg",
+      "source": "マヒマヒリゾート&スパ 20261103_2312_bankara_open_勝ち(own=金/黄,enemy=紫)",
+      "t": 36,
+      "holder": "own",
+      "how": "自チーム(金)バリアでの運搬中。「カンモンに置け!」という持っている側にしか出ない指示が表示されている"
+    },
+    {
+      "file": "mahiA_t48_header.jpg",
+      "full": "mahiA_t48_full.jpg",
+      "source": "マヒマヒリゾート&スパ 20261103_2312_bankara_open_勝ち(own=金/黄,enemy=紫)",
+      "t": 48,
+      "holder": "own",
+      "how": "自チーム(金)バリアでの運搬が継続している(「ガチホコをうばった!」表示が残っている)"
+    },
+    {
+      "file": "mahiA_t50_header.jpg",
+      "full": "mahiA_t50_full.jpg",
+      "source": "マヒマヒリゾート&スパ 20261103_2312_bankara_open_勝ち(own=金/黄,enemy=紫)",
+      "t": 50,
+      "holder": "own",
+      "how": "自チーム(金)バリアでの運搬が継続している。のこりバッジは敵54のみ見え、自分側は運搬中のため非表示"
+    },
+    {
+      "file": "mahiB_t62_header.jpg",
+      "full": "mahiB_t62_full.jpg",
+      "source": "マヒマヒリゾート&スパ 20261103_2325_bankara_open_勝ち(own=青,enemy=橙)",
+      "t": 62,
+      "holder": "own",
+      "how": "「ガチホコをうばった!」表示と同時に、自チーム(青)の箱型の半透明バリアで持ち運んでいるのが見える"
+    },
+    {
+      "file": "mahiB_t64_header.jpg",
+      "full": "mahiB_t64_full.jpg",
+      "source": "マヒマヒリゾート&スパ 20261103_2325_bankara_open_勝ち(own=青,enemy=橙)",
+      "t": 64,
+      "holder": "own",
+      "how": "自チーム(青)バリアでの運搬が継続している(のこり57)"
+    },
+    {
+      "file": "mahiA_t286_header.jpg",
+      "full": "mahiA_t286_full.jpg",
+      "source": "マヒマヒリゾート&スパ 20261103_2312_bankara_open_勝ち(own=金/黄,enemy=紫)",
+      "t": 286,
+      "holder": "enemy",
+      "how": "「ガチホコショットでやられた!」表示で自分が死亡。相手がホコを持って放った一撃であることが明記されている(画面はデス直後のオーバーレイで、運搬バリア自体は写っていない)"
+    },
+    {
+      "file": "mahiA_t287_header.jpg",
+      "full": "mahiA_t287_full.jpg",
+      "source": "マヒマヒリゾート&スパ 20261103_2312_bankara_open_勝ち(own=金/黄,enemy=紫)",
+      "t": 287,
+      "holder": "enemy",
+      "how": "同上の「ガチホコショットでやられた!」表示が続いている(のこり0:16)"
+    },
+    {
+      "file": "mahiB_t52_header.jpg",
+      "full": "mahiB_t52_full.jpg",
+      "source": "マヒマヒリゾート&スパ 20261103_2325_bankara_open_勝ち(own=青,enemy=橙)",
+      "t": 52,
+      "holder": "enemy",
+      "how": "「ガチホコをうばわれた!」表示(自分視点で「奪われた」=相手が持った、の意味で読みに迷わない表現)"
+    },
+    {
+      "file": "mahiB_t53_header.jpg",
+      "full": "mahiB_t53_full.jpg",
+      "source": "マヒマヒリゾート&スパ 20261103_2325_bankara_open_勝ち(own=青,enemy=橙)",
+      "t": 53,
+      "holder": "enemy",
+      "how": "同上の「ガチホコをうばわれた!」表示が続いている"
+    },
+    {
+      "file": "mahiA_t100_header.jpg",
+      "full": "mahiA_t100_full.jpg",
+      "source": "マヒマヒリゾート&スパ 20261103_2312_bankara_open_勝ち(own=金/黄,enemy=紫)",
+      "t": 100,
+      "holder": "none",
+      "how": "台座の上で誰も持っていない状態。「ZR ハンコを押せ!」という未確保のときだけ出る指示が表示されている"
+    },
+    {
+      "file": "mahiA_t220_header.jpg",
+      "full": "mahiA_t220_full.jpg",
+      "source": "マヒマヒリゾート&スパ 20261103_2312_bankara_open_勝ち(own=金/黄,enemy=紫)",
+      "t": 220,
+      "holder": "none",
+      "how": "「ガチホコを失った!」表示(自チームが運搬中に倒されて落とした直後、台座に戻った状態)"
+    },
+    {
+      "file": "mahiA_t280_header.jpg",
+      "full": "mahiA_t280_full.jpg",
+      "source": "マヒマヒリゾート&スパ 20261103_2312_bankara_open_勝ち(own=金/黄,enemy=紫)",
+      "t": 280,
+      "holder": "none",
+      "how": "「ガチホコを防いだ!」+WIPEOUT表示。相手の運搬を自チームが阻止し、ホコが落ちた直後"
+    },
+    {
+      "file": "mahiA_t283_header.jpg",
+      "full": "mahiA_t283_full.jpg",
+      "source": "マヒマヒリゾート&スパ 20261103_2312_bankara_open_勝ち(own=金/黄,enemy=紫)",
+      "t": 283,
+      "holder": "none",
+      "how": "同上の「ガチホコを防いだ!」表示が続いている状態"
+    },
+    {
+      "file": "mahiB_t54_header.jpg",
+      "full": "mahiB_t54_full.jpg",
+      "source": "マヒマヒリゾート&スパ 20261103_2325_bankara_open_勝ち(own=青,enemy=橙)",
+      "t": 54,
+      "holder": "none",
+      "how": "「ガチホコを防いだ!」表示で相手の運搬を阻止。台座に「ZR ハンコを押せ!」の指示が見え、誰も持っていない"
+    },
+    {
+      "file": "mahiB_t55_header.jpg",
+      "full": "mahiB_t55_full.jpg",
+      "source": "マヒマヒリゾート&スパ 20261103_2325_bankara_open_勝ち(own=青,enemy=橙)",
+      "t": 55,
+      "holder": "none",
+      "how": "同上の「ガチホコを防いだ!」表示が続いている状態"
+    }
+  ]
+}
