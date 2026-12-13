@@ -137,6 +137,7 @@ export const SELF_CUES = {
   self_kill: '決め手は画面の下半分の中央に出る「〈名前〉をたおした!」の通知（zoom:notice）。相手の名前タグやアイコンに×が付いただけでは、味方のキルか自分のアシストかもしれない（D123）。そのときは「キミが倒した」と言わず「倒すのに絡んだ」くらいにする',
   self_carry: '誰がホコを持っているかは、上のイカランプのホコ印で見る（zoom:icons。ユーザーの言葉「誰が矛持ってるかもイカランプ見たらわかる」「イカランプのとこの武器がホコに変わらなかったっけ？」。ホコを持っている人のランプのブキの絵がガチホコの絵に変わる。録画ではまだ一度も見えていない。D126）。「ガチホコを失った!」は味方が落としたときにも出る（マヒマヒの 139.9 秒、ユーザーは持っていなかった）ので、これで自分が持っていたとは言わない。ホコの絵も、自分がホコの攻撃をしている姿も見えなければ「キミがホコを持って」と言わない。ホコを持って前に出た人が味方なら、味方の動きとして話す',
   count_hidden: '自分が落ちている間・マップを開いている間はカウントが読めず、復活後に一気に飛ぶ。自分のデスをまたぐカンモンの秒数やカウントの前後関係は数字を使わず映像で決める（D123）',
+  obj_team: 'ホコ・ヤグラ・エリア・アサリを「相手が持っている・進めている」「こっちが持っている・進めている」と言う前に、どちらのチームかを映像で決める（ユーザーの言葉「相手が持ってるか自チームが持ってるかをちゃんと判別してほしい」「ヤグラとかも同じく」。D127）。決め手は 2 つ。(1) カウントの数字の動き: 上のカウントで場面の中に数字が減ったほうのチームが進めている（自分の側の数字か相手の側かは、自分のランプがある側で決める）。数字が動かなければ「奪い合いで止まっていた」と言い、どちらかが進めたとは言わない（L7）。自分が落ちている間・マップ中は数字が読めないので使わない。(2) 目標の色: ホコを持っている人・ヤグラ・エリアの塗り・アサリのゴールの光が、自分のインク（自分の撃った弾や足元）と同じ色か。どちらの色か見分けられなければ「不明」。「ガチホコをうばった!」「ガチホコを失った!」などの文字やリードの表示だけでは決めない。ヤグラの自動判定の owner は試合中ずっと neutral のままのことがあり（PR #211）当てにしない',
   self_special: '決め手は右上の自分のスペシャルゲージ（zoom:gauge）が満タンから、生きているうちに減ること。画面にスペシャルの演出が映っただけでは味方・敵のかもしれない',
   how_auto_decides: '自動判定はこれらの印のうち 2 つ以上が一致したものを記録にする（重みは較正前の初期値）。漏れも余分もある',
   sheet_too_small: 'コマの一覧（1 コマ 384×216）ではこれらの文字は読めない。言い切る前に get_frames の zoom で見る'
@@ -210,17 +211,22 @@ export const SCRIPT_GUIDE = [
 const clampStr = (s, n) => [...String(s ?? '').replace(/[\r\n]+/g, ' ').trim()].slice(0, n).join('');
 const strList = (a, max, n) => (Array.isArray(a) ? a : []).map(x => clampStr(x, n)).filter(Boolean).slice(0, max);
 // D122: 自分のデス・キル・スペシャルは、自動判定の記録と映像の決め手を照らし合わせた checks があるときだけ言える
-export const CHECK_KINDS = { self_death: '自分のデス', self_kill: '自分のキル', self_special: '自分のスペシャル', self_carry: '自分がホコを持っていること' };
+export const CHECK_KINDS = { self_death: '自分のデス', self_kill: '自分のキル', self_special: '自分のスペシャル', self_carry: '自分がホコを持っていること', obj_enemy: '相手チームが目標（ホコ・ヤグラ・エリア・アサリ）を持っている・進めていること', obj_own: '自分のチーム（味方）が目標（ホコ・ヤグラ・エリア・アサリ）を持っている・進めていること' };
 const AUTO_KEY = { self_death: 'self_deaths', self_kill: 'self_kills', self_special: 'self_specials' };
 export const VERDICTS = ['一致', '映像で訂正', '記録のみ', '不明'];
-export const DECISIVE_CUES = { self_death: ['やられた相手の表示', '復活までの表示', 'イカランプの×'], self_kill: ['たおした通知'], self_special: ['ゲージ'], self_carry: ['イカランプのホコ印'] };
+export const DECISIVE_CUES = { self_death: ['やられた相手の表示', '復活までの表示', 'イカランプの×'], self_kill: ['たおした通知'], self_special: ['ゲージ'], self_carry: ['イカランプのホコ印'], obj_enemy: ['カウントの数字の動き', '目標の色'], obj_own: ['カウントの数字の動き', '目標の色'] };
 const SAY_OK = ['一致', '映像で訂正', '記録のみ'];
 const SUBJ = '(キミ|自分)(が|は|も|って)';
+const OBJ = '(ガチホコ|ホコ|ヤグラ|エリア|アサリ|カウント|ゴール)';
+const OBJ_TAIL = `[^。！？!?]{0,12}?${OBJ}[^。！？!?]{0,8}?(進め|運|乗|持|確保|取|押し込|入れ|奪|減)(?!(さ|ら|た)?せ?な|ず|たい|ったら|たら|ってから|てから|よう|ろう)`;
 export const SELF_CLAIM = {
   self_death: new RegExp(SUBJ + '[^。、！？!?]{0,8}?(落ち|やられ|デス|倒され)(?!な|ず)'),
   self_kill: new RegExp(SUBJ + '[^。、！？!?]{0,8}?(倒し|キル|落とし|仕留め)(?!たい|な|ず)'),
   self_special: new RegExp(SUBJ + '[^。、！？!?]{0,10}?(スペシャル|スペ)'),
-  self_carry: new RegExp(SUBJ + '[^。、！？!?]{0,8}?(ガチホコ|ホコ)(を|も)?(持|運|担)(?!たない|たず)')
+  self_carry: new RegExp(SUBJ + '[^。、！？!?]{0,8}?(ガチホコ|ホコ)(を|も)?(持|運|担)(?!たない|たず)'),
+  // D127: どちらのチームが目標を持っている・進めているか。助言（〜させない・〜したら）は数えない
+  obj_enemy: new RegExp(`((相手|敵)(チーム)?(が|に|は|も|の)${OBJ_TAIL})|(${OBJ}[^。！？!?]{0,8}?(進められ|押し込まれ|運ばれ|取られ|確保され|奪われ|乗られ|入れられ|減らされ)(?!な|ず))`),
+  obj_own: new RegExp(`(味方|こっち|自チーム|キミたち|自分たち|うち)(のチーム)?(が|は|も|の)${OBJ_TAIL}`)
 };
 export const claimsIn = texts => Object.keys(SELF_CLAIM).filter(k => texts.some(t => SELF_CLAIM[k].test(String(t))));
 function normChecks(list, sc) {
@@ -260,7 +266,7 @@ export function normalizeScript(script, pkg, { draft = false } = {}) {
     const take = strList(s.take, 3, 120), telop = clampStr(s.telop, 20);
     const checks = draft ? [] : normChecks(s.checks, pkg.scenes.find(x => x.id === id));
     if (!draft) for (const k of claimsIn([...narration, ...take, telop])) {
-      if (!checks.some(c => c.kind === k && SAY_OK.includes(c.verdict))) throw new Error(`場面 ${id} で${CHECK_KINDS[k]}を言っていますが、checks にその確かめ（verdict が ${SAY_OK.join('・')}）がありません。scenes[].auto の記録と、get_frames の zoom で見た決め手を照らし合わせて書いてください（D122）`);
+      if (!checks.some(c => c.kind === k && SAY_OK.includes(c.verdict))) throw new Error(`場面 ${id} で${CHECK_KINDS[k]}を言っていますが、checks にその確かめ（verdict が ${SAY_OK.join('・')}）がありません。${AUTO_KEY[k] ? 'scenes[].auto の記録と、get_frames の zoom で見た決め手を照らし合わせて書いてください（D122）' : `決め手（${DECISIVE_CUES[k].join(' / ')}）を映像で見て kind: ${k} の確かめを足すか、どちらのチームか言わずに書いてください（knowledge.self_cues.${k.startsWith('obj_') ? 'obj_team' : k}、D127）`}`);
     }
     return { id, seen, checks, narration, take, telop };
   }).filter(Boolean);

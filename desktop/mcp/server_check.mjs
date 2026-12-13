@@ -257,6 +257,18 @@ try {
   check(carryNo.result.isError === true && toolText(carryNo).includes('ホコ'), '(43p) save_explain_script: 自分がホコを持っていると言うのに、イカランプのホコ印の確かめが無ければ保存しない (D126)', toolText(carryNo));
   const carryOk = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ checks: [{ t: 110, kind: 'self_carry', record: false, saw: '1分50秒 上のイカランプの自分のところにホコ印', cue: 'イカランプのホコ印', verdict: '一致' }], narration: ['キミがホコを持って前に出たね。'] }) } });
   check(!carryOk.result.isError, '(43q) save_explain_script: イカランプのホコ印を見た「一致」なら、自分がホコを持っていたと言える (D126)', toolText(carryOk));
+  const enemyNo = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ narration: ['相手にホコを進められてるね。'] }) } });
+  check(enemyNo.result.isError === true && toolText(enemyNo).includes('相手チーム'), '(43r) save_explain_script: 相手がホコを進めていると言うのに、どちらのチームかの確かめが無ければ保存しない (D127)', toolText(enemyNo));
+  const yaguraNo = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ narration: ['ヤグラに乗られてカウントが減っちゃった。'] }) } });
+  check(yaguraNo.result.isError === true && toolText(yaguraNo).includes('相手チーム'), '(43s) save_explain_script: ヤグラも同じく、相手に乗られたと言うには確かめが要る (D127)', toolText(yaguraNo));
+  const wrongTeam = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ checks: [{ t: 110, kind: 'obj_own', record: false, saw: '1分50秒 上のカウントで自分の側の数字が 40 から 35 に減った', cue: 'カウントの数字の動き', verdict: '一致' }], narration: ['相手にホコを進められてるね。'] }) } });
+  check(wrongTeam.result.isError === true && toolText(wrongTeam).includes('相手チーム'), '(43t) save_explain_script: 確かめたのが自分のチームなのに「相手が進めている」とは言えない (D127)', toolText(wrongTeam));
+  const teamWeak = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ checks: [{ t: 110, kind: 'obj_enemy', record: false, saw: '1分50秒 ガチホコをうばった!の表示', cue: 'うばった表示', verdict: '一致' }], narration: ['相手にホコを進められてるね。'] }) } });
+  check(teamWeak.result.isError === true && toolText(teamWeak).includes('決め手'), '(43u) save_explain_script: 「うばった!」の文字だけではどちらのチームか決めない (D127)', toolText(teamWeak));
+  const teamOk = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ checks: [{ t: 110, kind: 'obj_enemy', record: false, saw: '1分50秒 上のカウントで相手の側の数字が 50 から 42 に減った', cue: 'カウントの数字の動き', verdict: '一致' }], narration: ['相手にホコを進められてるね。'] }) } });
+  check(!teamOk.result.isError, '(43v) save_explain_script: カウントの動きで相手チームと確かめたら「相手が進めている」と言える (D127)', toolText(teamOk));
+  const teamAdvice = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ narration: ['相手にホコを持たせないように前で止めよう。'] }) } });
+  check(!teamAdvice.result.isError, '(43w) save_explain_script: 「持たせないように」のような助言はどちらのチームかの話として扱わない (D127)', toolText(teamAdvice));
   const script = { intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 自分が敵を倒す'], narration: ['先に敵を倒した。'], telop: '倒したら目標へ' }, { id: 's2', seen: ['2分 自分が落ちる'], narration: ['先に落ちた。'] }], summary: { points: ['先に落ちない'], narration: ['おわり。'] } };
   const ok = jsonOf(toolText(await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script } })));
   check(ok.scenes === 2 && ok.sentences === 4 && fs.existsSync(ok.saved), '(44) save_explain_script: 保存して文の数を返す', JSON.stringify(ok));
