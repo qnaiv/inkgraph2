@@ -1,20 +1,22 @@
 // Tower Control context (port of src/inkgraph/tower.py). Hough circle replaced by colour-blob search.
 import { crop, gray, hsv, hueDist, morphOpen3, components, resizeArea } from './img.js';
-import { nn } from './assets.js';
+import { classify } from './area_count.js';
 const ENDS = [341, 937];
-function badgeCrop(fr, band, h, hue) {
+export function badgeCrop(fr, band, h, hue) {
   const w = band.w, m = new Uint8Array(w * band.h); for (let i = 0; i < m.length; i++) m[i] = hueDist(h.H[i], hue) < 10 && h.S[i] > 150 && h.V[i] > 130 ? 1 : 0;
   const { comps } = components(morphOpen3(m, w, band.h), w, band.h); let b = null;
   for (const c of comps) if (c.w >= 28 && c.w <= 60 && c.h >= 25 && c.h <= 70 && c.a > 500 && (!b || c.a > b.a)) b = c;
   if (!b) return null; return { x: Math.round(b.x + 330 + b.w / 2), c: crop(fr, 330 + b.x - 3, 122 + b.y - 4, 330 + b.x + b.w + 3, 122 + b.y + b.h + 2) };
 }
-function readBadge(A, cr) {
+// D130: バッジの数字は、エリアのパネルと同じ字体なので、エリアの見本（AREA_DIGITS）に一番近い数字で読む。旧 tc_digits は 6→5、6→8、2→5 の読み違いが多かった（海女美 2 試合の 59 枚で、読めた 75 個中 30 個 → 70 個）。
+// 数字の塊は 1280x720 で高さ約 21px・幅 11〜14px。数字がつながった塊や小さすぎる塊（隠れかけ・ぼけ）は読み違いになるので、読まずに null にする
+export function readBadge(A, cr) {
   const y0 = Math.floor(cr.h * 0.38), c = { w: cr.w, h: cr.h - y0, r: cr.r.subarray(y0 * cr.w), g: cr.g.subarray(y0 * cr.w), b: cr.b.subarray(y0 * cr.w) };
   const h = hsv(c), m = new Uint8Array(c.w * c.h); for (let i = 0; i < m.length; i++) m[i] = h.V[i] > 200 && h.S[i] < 90 ? 1 : 0;
   const { comps } = components(m, c.w, c.h); const cs = comps.filter(s => s.h >= 9 && s.a >= 15).sort((a, b) => b.a - a.a).slice(0, 2).sort((a, b) => a.x - b.x);
-  if (cs.length !== 2) return null;
+  if (cs.length !== 2 || cs.some(s => s.h < 19 || s.h > 24 || s.w > 16)) return null;
   return parseInt(cs.map(s => { const g = new Float32Array(s.w * s.h); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) g[y * s.w + x] = m[(s.y + y) * c.w + s.x + x] * 255;
-    const f = resizeArea(g, s.w, s.h, 8, 12), o = new Float32Array(97); for (let i = 0; i < 96; i++) o[i] = f[i] / 255; o[96] = s.w / s.h; return nn(A.tc_digits, o).y; }).join(''));
+    const f = resizeArea(g, s.w, s.h, 8, 12), o = new Float32Array(97); for (let i = 0; i < 96; i++) o[i] = f[i] / 255; o[96] = s.w / s.h; return classify(o).y; }).join(''));
 }
 const cvRound = x => { const r = Math.round(x); return Math.abs(x - r) === 0.5 ? (r & ~1) : r; };
 let _w = 0, _h = 0, _g0, _g, _dx, _dy, _mag, _map, _st, _acc, _ex, _ey;

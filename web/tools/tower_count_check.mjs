@@ -1,5 +1,6 @@
 // tower_count_check.mjs: ヤグラの「のこり」の推移（D123）。ヤグラが進んでいる間も追えること、読めない区間を直線でつなぎ推定の印を付けること、読み違いを捨てること
-import { remainingSeries, series } from '../src/core/tower.js';
+import { remainingSeries, series, readBadge } from '../src/core/tower.js';
+import zlib from 'node:zlib';
 import { tagEvents, retag } from '../src/core/analyzer.js';
 import { toRecord } from '../src/ai_export.js';
 import fs from 'node:fs';
@@ -66,4 +67,14 @@ const isMono = a => a.every((x, i) => i === 0 || x <= a[i - 1]);
   const sh = [[15, 38, 'enemy'], [63, 88, 'own'], [199, 222, 'enemy'], [283, 290, 'own']].map(([a, b, who]) => [a, b, who, share(a, b, who)]);
   check(sh.every(x => x[3] >= 0.8), '(6f) 乗っているチーム: 敵の第 1 カンモン前後（印が読めない秒が多い）も敵と分かる（のこりが減っている側を優先）', sh.map(x => `${x[0]}-${x[1]}秒 ${x[2]} ${Math.round(x[3] * 100)}%`).join(' ')); }
 
+
+// (7) D130: バッジの数字の読み。海女美 2 試合の録画から切り出したバッジ（人が読んだ値つき）で、読み違いが 0、読めた数が 8 割以上
+{
+  const B = JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL('./fixtures/tower_count/badge_crops.json.gz', import.meta.url))));
+  let ok = 0, bad = []; for (const b of B) { const px = Buffer.from(b.px, 'base64'), n = b.w * b.h, r = new Uint8Array(n), g = new Uint8Array(n), bl = new Uint8Array(n);
+    for (let j = 0; j < n; j++) { r[j] = px[j * 3]; g[j] = px[j * 3 + 1]; bl[j] = px[j * 3 + 2]; }
+    const v = readBadge(null, { w: b.w, h: b.h, r, g, b: bl }); if (v === b.truth) ok++; else if (v !== null) bad.push(`${b.file} ${b.side} ${b.truth}→${v}`); }
+  check(bad.length === 0, '(7a) バッジの数字の読み違いがない', bad.join(', '));
+  check(ok >= B.length * 0.8, '(7b) バッジの 8 割以上を読める', `${ok}/${B.length}`);
+}
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED'); process.exit(fails ? 1 : 0);
