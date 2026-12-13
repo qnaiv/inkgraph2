@@ -285,7 +285,7 @@ const TOOLS = [
   },
   {
     name: 'save_explain_script',
-    description: '解説動画の台本を保存する（ai-export/explain/<試合ID>/script.json）。形は get_explain_package の script_guide のとおり。場面ごとの seen（映像で確かめたこと）が空・場面の id が素材とそろわない・語尾に「のだ」がある・試合の勝敗を分けた前提（macro）が無い・指摘のある場面でその後の動きの確かめ（followup）が無い、などは、理由つきのエラーで保存しない。保存したら make_explain_video で動画にする。',
+    description: '解説動画の台本を保存する（ai-export/explain/<試合ID>/script.json）。形は get_explain_package の script_guide のとおり。場面ごとの seen（映像で確かめたこと）が空・場面の id が素材とそろわない・語尾に「のだ」がある・試合の勝敗を分けた前提（macro）が無い・指摘のある場面でその後の動きの確かめ（followup）が無い・これまでの解説と比べた新しい気づき（novelty）が無い、などは、理由つきのエラーで保存しない。保存したら make_explain_video で動画にする。',
     inputSchema: {
       type: 'object',
       properties: {

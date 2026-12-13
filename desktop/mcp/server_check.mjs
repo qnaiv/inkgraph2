@@ -238,7 +238,8 @@ try {
   check(String(pk.auto_totals.note).includes('K+A') && pk.knowledge.self_cues.self_kill.includes('アシスト') && pk.knowledge.self_cues.count_hidden && pk.knowledge.lessons.some(l => l.includes('通知')) && pk.script_guide.includes('倒すのに絡んだ'), '(43m) get_explain_package: K+A と記録のキルの差・キルとアシストの見分け・カウントが読めない間を渡す (D123)', JSON.stringify({ note: pk.auto_totals.note, kill: pk.knowledge.self_cues.self_kill }));
   const MACRO = { decided_by: '2分前後に人数不利のまま取りに行って落ち続け、カウント差がついた', evidence: ['1分50秒〜2分20秒 3対4で2回続けて落ちる'], point: '不利なら下がって4人で戻る', tier: 1 };
   const WEAPON = { name: 'わかばシューター', from: '試合開始の画面と結果画面の自分の行' };
-  const sc22 = (s2) => ({ intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 敵を倒す'], narration: ['a'] }, { id: 's2', seen: ['2分 落ちる'], ...s2 }], summary: {}, macro: MACRO, weapon: WEAPON });
+  const NOVELTY = { repeats: [], new: '待つ間に塗っておく', new_from: '2分10秒 復活待ちの味方を待つ間、自陣が塗られていない' };
+  const sc22 = (s2) => ({ intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 敵を倒す'], narration: ['a'] }, { id: 's2', seen: ['2分 落ちる'], ...s2 }], summary: {}, macro: MACRO, weapon: WEAPON, novelty: NOVELTY });
   const noChk = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ narration: ['キミがここで落ちちゃったね。'] }) } });
   check(noChk.result.isError === true && toolText(noChk).includes('checks'), '(43g) save_explain_script: 自分のデスを言うのに確かめ（checks）が無ければ保存しない', toolText(noChk));
   const advice = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ narration: ['キミが落ちないように下がろう。'] }) } });
@@ -276,7 +277,7 @@ try {
   check(!byText.result.isError, '(43z) save_explain_script: カウントが減っていなくても、「ガチホコを うばった!」の文字で味方が持っていたと言える (D129)', toolText(byText));
   const teamAdvice = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ narration: ['相手にホコを持たせないように前で止めよう。'] }) } });
   check(!teamAdvice.result.isError, '(43w) save_explain_script: 「持たせないように」のような助言はどちらのチームかの話として扱わない (D127)', toolText(teamAdvice));
-  const script = { intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 自分が敵を倒す'], narration: ['先に敵を倒した。'], telop: '倒したら目標へ' }, { id: 's2', seen: ['2分 自分が落ちる'], narration: ['先に落ちた。'] }], summary: { points: ['倒したら目標へ'], narration: ['おわり。'] }, macro: MACRO, weapon: WEAPON };
+  const script = { intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 自分が敵を倒す'], narration: ['先に敵を倒した。'], telop: '倒したら目標へ' }, { id: 's2', seen: ['2分 自分が落ちる'], narration: ['先に落ちた。'] }], summary: { points: ['倒したら目標へ'], narration: ['おわり。'] }, macro: MACRO, weapon: WEAPON, novelty: NOVELTY };
   script.scenes[0].followup = { t: 40, to: 50, saw: '40〜50秒 倒したあと、エリアには行かず敵陣の奥へ進む', did: 'していない' };
   const noMacro = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { ...script, macro: undefined } } });
   check(noMacro.result.isError === true && toolText(noMacro).includes('macro'), '(43aa) save_explain_script: 試合の勝敗を分けた前提（macro）が無い台本は保存しない (D130)', toolText(noMacro));
@@ -297,6 +298,23 @@ try {
   check(weakPaint.result.isError === true && toolText(weakPaint).includes('的外れ'), '(43ah) save_explain_script: 塗りの弱いブキに「塗りに回ろう」は言わない (D131)', toolText(weakPaint));
   const strongPaint = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { ...script, scenes: [{ ...script.scenes[0], telop: paintTelop }, script.scenes[1]], summary: { points: [paintTelop], narration: ['おわり。'] } } } });
   check(!strongPaint.result.isError, '(43ai) save_explain_script: 塗りの強いブキなら「塗りに回ろう」と言える (D131)', toolText(strongPaint));
+  // D136: これまでの解説で言ったこと（別の試合の台本）と比べる
+  const noNov = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { ...script, novelty: undefined } } });
+  check(noNov.result.isError === true && toolText(noNov).includes('novelty'), '(43aj) save_explain_script: 新しい気づき（novelty）が無い台本は保存しない (D136)', toolText(noNov));
+  const pastDir = path.join(dir5, 'explain', 'past_1'); fs.mkdirSync(pastDir, { recursive: true });
+  fs.writeFileSync(path.join(pastDir, 'script.json'), JSON.stringify({ id: 'past#1', summary: { points: [MACRO.point] }, macro: { point: MACRO.point, tier: 1 }, novelty: { new: '前で吐かない' } }));
+  const pk2 = jsonOf(toolText(await s5.call('tools/call', { name: 'get_explain_package', arguments: { id: 'x1' } })));
+  check(pk2.knowledge.history.length === 1 && pk2.knowledge.history[0].point === MACRO.point && pk2.script_guide.includes('D136'), '(43ak) get_explain_package: これまでの解説で言ったこと（history）を渡す。いま作る試合は除く (D136)', JSON.stringify(pk2.knowledge.history));
+  const notRep = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { ...script, novelty: { ...NOVELTY, improved_none: '待てた場面は無い' } } } });
+  check(notRep.result.isError === true && toolText(notRep).includes('前の解説でも言っています'), '(43al) save_explain_script: 前にも言った指摘は repeats に入れる (D136)', toolText(notRep));
+  const sameNew = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { ...script, novelty: { repeats: [MACRO.point], new: '前で吐かない', new_from: '2分', improved_none: '無い' } } } });
+  check(sameNew.result.isError === true && toolText(sameNew).includes('まだ言ったことのない'), '(43am) save_explain_script: 新しい気づきは前に言っていないものにする (D136)', toolText(sameNew));
+  const noImp = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { ...script, novelty: { ...NOVELTY, repeats: [MACRO.point] } } } });
+  check(noImp.result.isError === true && toolText(noImp).includes('improved'), '(43an) save_explain_script: 前に言ったことができていたかを見る (D136)', toolText(noImp));
+  const repOk = jsonOf(toolText(await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: { ...script, novelty: { ...NOVELTY, repeats: [MACRO.point], improved: '1分 下がって味方を待てた' } } } })));
+  const savedRep = JSON.parse(fs.readFileSync(repOk.saved, 'utf8'));
+  check(savedRep.summary.points[0] === MACRO.point && savedRep.summary.points[1] === NOVELTY.new && savedRep.novelty.improved, '(43ao) save_explain_script: くり返しの指摘のあとに新しい気づきがまとめに入る (D136)', JSON.stringify(savedRep.summary.points));
+  fs.rmSync(pastDir, { recursive: true, force: true });
   const ok = jsonOf(toolText(await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script } })));
   check(ok.scenes === 2 && ok.sentences === 4 && fs.existsSync(ok.saved), '(44) save_explain_script: 保存して文の数を返す', JSON.stringify(ok));
   const saved44 = JSON.parse(fs.readFileSync(ok.saved, 'utf8'));
