@@ -2,6 +2,7 @@
 import { remainingSeries, series } from '../src/core/tower.js';
 import { tagEvents, retag } from '../src/core/analyzer.js';
 import { toRecord } from '../src/ai_export.js';
+import fs from 'node:fs';
 
 let fails = 0; const check = (ok, name, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' - ' + extra : ''}`); if (!ok) fails++; };
 const rowsOf = (own, enemy = own.map(() => null)) => own.map((o, t) => ({ t, own: o, enemy: enemy[t], grid: true }));
@@ -49,5 +50,16 @@ const isMono = a => a.every((x, i) => i === 0 || x <= a[i - 1]);
   const rec = toRecord({ ...m, created: '2026-12-12T00:00:00Z', match_type: 'bankara_open', result_screen: { result: 'WIN', mode: 'ガチヤグラ', stage: '海女美術大学', own: { ka: 3, deaths: 2, specials: 1 } } });
   const four = rec.count_series.filter(x => x.length === 4);
   check(four.length > 0 && four.every(x => x[3] === 1 && x[0] >= 30 && x[0] < 40) && rec.count_series.filter(x => x.length === 3).length > 0, '(5d) AI 用の count_series は推定の行だけ 4 つ目に 1', JSON.stringify(four.slice(0, 3))); }
+
+{ // (6) 実際の録画（海女美術大学のガチヤグラ、1 秒おきの読み 304 行。fixtures/tower_count）
+  const d = JSON.parse(fs.readFileSync(new URL('./fixtures/tower_count/amabi_20261107_0130.json', import.meta.url)));
+  const O = remainingSeries(d.rows, 'own'), E = remainingSeries(d.rows, 'enemy'), at = (R, t) => R.v[d.rows.findIndex(r => r.t === t)];
+  const drop = (R, a, b) => Math.max(...d.rows.map((r, i) => (i && r.t > a && r.t <= b) ? R.v[i - 1] - R.v[i] : 0));
+  check(isMono(O.v) && isMono(E.v), '(6a) どちらも減る一方');
+  check(drop(E, 212, 222) <= 5, '(6b) 敵が第 2 カンモンを突破して速く進む所（読み 50,43,38,35）を一気に減らさない', `最大の一度の減り=${drop(E, 212, 222)}（直す前は 19）`);
+  check(drop(O, 280, 290) <= 5, '(6c) 自チームが最後に 42→30 と進む所も同じ', `最大の一度の減り=${drop(O, 280, 290)}（直す前は 12）`);
+  const keep = [39, 45, 50, 57, 60, 66, 71].every(t => at(E, t) === 65);
+  check(keep, '(6d) 65 と 55 が交互に読める所で、55 に下げない（先の読みの 3 割超が 65 なら読み違いとみる）', [39, 45, 50, 57, 60, 66, 71].map(t => `${t}:${at(E, t)}`).join(' '));
+  check(at(O, 300) === 30 && at(E, 300) === 33, '(6e) 最後ののこりは 30 対 33', `${at(O, 300)} 対 ${at(E, 300)}`); }
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED'); process.exit(fails ? 1 : 0);

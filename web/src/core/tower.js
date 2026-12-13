@@ -167,15 +167,29 @@ export function towerRow(A, fr, th, t) {
  * 旧方式は読めない間は前の値のまま止め、復活後の 1 点で一気に減らしていた（到着と突破が同じ時刻になる）。
  */
 export function remainingSeries(rows, key, opts = {}) {
-  const { win = 7, tol = 3, need = 3, gap = 2.5 } = opts, half = win >> 1;
+  const { win = 7, tol = 3, need = 3, gap = 2.5, ahead = 8, wrong = 0.3 } = opts, half = win >> 1;
   const v = rows.map(r => { const x = r[key]; return x !== null && x !== undefined && x >= 0 && x <= 100 ? x : null; });
   const out = [], est = new Array(rows.length).fill(false); let cur = 100;
+  // 先の読みで確かめる: のこりは減る一方なので、本当に c まで減ったならその先の読みはほとんど c+tol 以下になる。
+  // 先の ahead 個の読みのうち c+tol より大きいものが wrong の割合を超えたら、c は読み違い（実機で 65 を 55 と読む桁の取り違えが続いた）とみて下げない
+  const later = (i, c) => { let n = 0, hi = 0; for (let k = i + 1; k < v.length && n < ahead; k++) if (v[k] !== null) { n++; if (v[k] > c + tol) hi++; } return n < need || hi <= wrong * n; };
   for (let i = 0; i < v.length; i++) {
     const w = v.slice(Math.max(0, i - half), i + half + 1).filter(x => x !== null).sort((a, b) => a - b);
     if (w.length >= need) { const med = w[w.length >> 1];
-      if (w.filter(x => Math.abs(x - med) <= tol).length >= need) { const c = v[i] !== null && Math.abs(v[i] - med) <= tol ? v[i] : med; if (c < cur) cur = c; } }
+      if (w.filter(x => Math.abs(x - med) <= tol).length >= need) { const c = v[i] !== null && Math.abs(v[i] - med) <= tol ? v[i] : med; if (c < cur && later(i, c)) cur = c; } }
     out.push(cur);
   }
+  // 速く進む間の一気の減り: そろう読みが 3 個たまる前に値が変わっていくと、たまった所で一気に下がる。
+  // 下がった行 r から前へ、読みが前の値 a と新しい値 b の間で減る一方に並んでいる所まで戻り、その読みを使う（読めていない行は直線でつなぎ推定の印）
+  for (let r = 1; r < v.length; r++) { const a = out[r - 1], b = out[r]; if (a - b <= tol) continue;
+    let k = r, last = b;
+    for (let j = r - 1; j >= 0 && out[j] === a; j--) { if (v[j] === null) continue; if (v[j] < last || v[j] >= a) break; last = v[j]; k = j; }
+    if (k === r) continue;
+    let pj = k, pv = v[k];
+    for (let j = k; j < r; j++) { if (v[j] === null) continue;
+      for (let m = pj + 1; m < j; m++) { out[m] = Math.round(pv + (v[j] - pv) * (rows[m].t - rows[pj].t) / (rows[j].t - rows[pj].t)); est[m] = true; }
+      out[j] = v[j]; pj = j; pv = v[j]; }
+    for (let m = pj + 1; m < r; m++) { out[m] = Math.round(pv + (b - pv) * (rows[m].t - rows[pj].t) / (rows[r].t - rows[pj].t)); est[m] = true; } }
   // 読めない区間をつなぐ: 読めた行 p と次に読めた行 q の間が gap 秒より長く、q から数行のうちに値が tol より大きく減っていたら、p〜その行を直線で結ぶ
   let p = -1;
   for (let q = 0; q < v.length; q++) { if (v[q] === null) continue;
