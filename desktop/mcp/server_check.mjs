@@ -251,6 +251,12 @@ try {
   check(!good.result.isError && JSON.parse(fs.readFileSync(path.join(dir5, 'explain', 'x1', 'script.json'), 'utf8')).scenes[1].checks[0].verdict === '一致', '(43l) save_explain_script: 記録と決め手が一致した自分のデスは言えて、checks も保存する', toolText(good));
   const weakOk = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ checks: [{ t: 120, kind: 'self_death', record: true, saw: '2分 視点が切り替わってやられた!', cue: 'やられた!の表示', verdict: '一致' }], narration: ['キミがここで落ちたね。'] }) } });
   check(weakOk.result.isError === true && toolText(weakOk).includes('記録のみ'), '(43n) save_explain_script: 決め手（cue）が決まったもので無ければ「一致」にしない (D124)', toolText(weakOk));
+  const lamp = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ checks: [{ t: 120, kind: 'self_death', record: true, saw: '2分 上のイカランプの自分のところが×', cue: 'イカランプの×', verdict: '一致' }], narration: ['キミがここで落ちたね。'] }) } });
+  check(!lamp.result.isError, '(43o) save_explain_script: 自分のイカランプの×を決め手にした自分のデスは「一致」で言える (D126)', toolText(lamp));
+  const carryNo = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ narration: ['キミがホコを持って前に出ちゃったね。'] }) } });
+  check(carryNo.result.isError === true && toolText(carryNo).includes('ホコ'), '(43p) save_explain_script: 自分がホコを持っていると言うのに、イカランプのホコ印の確かめが無ければ保存しない (D126)', toolText(carryNo));
+  const carryOk = await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script: sc22({ checks: [{ t: 110, kind: 'self_carry', record: false, saw: '1分50秒 上のイカランプの自分のところにホコ印', cue: 'イカランプのホコ印', verdict: '一致' }], narration: ['キミがホコを持って前に出たね。'] }) } });
+  check(!carryOk.result.isError, '(43q) save_explain_script: イカランプのホコ印を見た「一致」なら、自分がホコを持っていたと言える (D126)', toolText(carryOk));
   const script = { intro: ['いくよ。'], scenes: [{ id: 's1', seen: ['40秒 自分が敵を倒す'], narration: ['先に敵を倒した。'], telop: '倒したら目標へ' }, { id: 's2', seen: ['2分 自分が落ちる'], narration: ['先に落ちた。'] }], summary: { points: ['先に落ちない'], narration: ['おわり。'] } };
   const ok = jsonOf(toolText(await s5.call('tools/call', { name: 'save_explain_script', arguments: { id: 'x1', script } })));
   check(ok.scenes === 2 && ok.sentences === 4 && fs.existsSync(ok.saved), '(44) save_explain_script: 保存して文の数を返す', JSON.stringify(ok));

@@ -133,8 +133,9 @@ function killGapNote(r) {
 }
 /** D122: 自分のデス・キル・スペシャルを画面のどこで見分けるか（docs/knowledge/self-events.md の要点） */
 export const SELF_CUES = {
-  self_death: '決め手は、相手のブキ名・名前つきで大きく出る「〈ブキ名〉でやられた!」と、そのあとの「復活まであと◯秒」の画面。やられた直後にマップを開いていると「〈ブキ名〉でやられた!」は隠れるので、そのときは「復活まであと◯秒」で決める（D125）。左下の十字キーのあたりの「やられた」（get_frames zoom:dpad）と自分のアイコンの×は裏付けだけ。画面の下などに小さく出た「やられた!」だけ・人数アイコンの×だけ・近くで誰かが倒れただけでは味方かもしれない（味方のやられで小さな「やられた!」が出た例がある）',
+  self_death: '決め手は、相手のブキ名・名前つきで大きく出る「〈ブキ名〉でやられた!」と、そのあとの「復活まであと◯秒」の画面。やられた直後にマップを開いていると「〈ブキ名〉でやられた!」は隠れるので、そのときは「復活まであと◯秒」で決める（D125）。上のイカランプのうち自分のランプ（位置で見分ける）に×が付いたのも決め手（get_frames zoom:icons。ユーザーの言葉「自分がやられたか味方がやられたか確実に判断するのはイカランプの位置」。D126）。左下の十字キーのあたりの「やられた」（zoom:dpad）は裏付けだけ。画面の下などに小さく出た「やられた!」だけ・自分以外のランプの×・近くで誰かが倒れただけでは味方かもしれない（味方のやられで小さな「やられた!」が出た例がある）',
   self_kill: '決め手は画面の下半分の中央に出る「〈名前〉をたおした!」の通知（zoom:notice）。相手の名前タグやアイコンに×が付いただけでは、味方のキルか自分のアシストかもしれない（D123）。そのときは「キミが倒した」と言わず「倒すのに絡んだ」くらいにする',
+  self_carry: '誰がホコを持っているかは、上のイカランプのホコ印で見る（zoom:icons。ユーザーの言葉「誰が矛持ってるかもイカランプ見たらわかる」。D126）。自分のランプに印が無ければ「キミがホコを持って」と言わない。ホコを持って前に出た人が味方なら、味方の動きとして話す',
   count_hidden: '自分が落ちている間・マップを開いている間はカウントが読めず、復活後に一気に飛ぶ。自分のデスをまたぐカンモンの秒数やカウントの前後関係は数字を使わず映像で決める（D123）',
   self_special: '決め手は右上の自分のスペシャルゲージ（zoom:gauge）が満タンから、生きているうちに減ること。画面にスペシャルの演出が映っただけでは味方・敵のかもしれない',
   how_auto_decides: '自動判定はこれらの印のうち 2 つ以上が一致したものを記録にする（重みは較正前の初期値）。漏れも余分もある',
@@ -195,7 +196,7 @@ export const SCRIPT_GUIDE = [
   '映像で確かめたことは、場面ごとに seen（時刻つきの短い文 1〜6 個。例「1分32秒 自分がヤグラ横で敵を1人倒す」）に書く。映像と facts が食い違うときは、映像ではっきり見えたこと（決め手）だけを正として narration・take を書き、食い違いを seen に「下書きでは〜だが、映像では〜」と残す。見えた気がするだけなら、どちらも言わない（D122）。映像で見ても流れが動いていない場面は skip: true にしてよい（残りが 1 つ以上）。',
   '台本（script）の形: { "intro": ["文"]（1〜2文）, "scenes": [{ "id": "s1", "seen": ["文"], "checks": [{ "t": 秒, "kind": "self_death | self_kill | self_special", "record": true/false, "saw": "見たものと場所", "cue": "決め手", "verdict": "一致 | 映像で訂正 | 記録のみ | 不明" }], "narration": ["文"]（1〜3文。何が起きたか）, "take": ["文"]（1〜3文。見立て）, "telop": "20字以内。こうすべきという指摘", "skip": false }], "summary": { "points": ["20字以内"]（1〜3個。こうすべきという指摘）, "narration": ["文"]（1〜2文） } }',
   '書く前に knowledge.lessons（これまでの間違い）を読む。どれも「見えた気がすること」を決め手を確かめずに言い切ったか、記録と映像を照らし合わせなかったのが原因。',
-  '自分（キミ）のデス・キル・スペシャルを intro・narration・take・telop・summary で言うときは、その場面の checks に 1 つずつ書く（D122）。手順: (1) scenes[].auto の記録（self_deaths・self_kills・self_specials の秒）と auto_totals を見る。(2) その秒の前後を get_frames の zoom で見る。knowledge.self_cues の決め手（自分のデス＝相手のブキ名つきの「〈ブキ名〉でやられた!」か「復活まであと◯秒」。自分のキル＝「たおした」の通知 zoom:notice。自分のスペシャル＝右上のゲージ zoom:gauge）が映っているか。(3) record は auto にその秒の記録があるか（前後 3 秒）、saw は見たものと画面の場所、verdict は 一致（記録があり、決め手も見えた。cue にその決め手）・映像で訂正（記録と違うが決め手がはっきり映っている。cue にその決め手）・記録のみ（記録はあるが映像で決め手が見えない。言ってよいが責める見立てにはしない）・不明（言わない）。記録を無視しない: 記録に無いのに弱い印（アイコンの×・誰かが倒れた）だけで「自分が」と言わない。記録にあるのに映像で見えないだけで消さない。相手に×が付いたのに「たおした!」の通知が無いときはアシストか味方のキルなので、「キミが倒した」ではなく「倒すのに絡んだ」くらいにする（D123）。',
+  '自分（キミ）のデス・キル・スペシャルを intro・narration・take・telop・summary で言うときは、その場面の checks に 1 つずつ書く（D122）。手順: (1) scenes[].auto の記録（self_deaths・self_kills・self_specials の秒）と auto_totals を見る。(2) その秒の前後を get_frames の zoom で見る。knowledge.self_cues の決め手（自分のデス＝相手のブキ名つきの「〈ブキ名〉でやられた!」か「復活まであと◯秒」か自分のイカランプの×。自分がホコを持っている＝自分のイカランプのホコ印。自分のキル＝「たおした」の通知 zoom:notice。自分のスペシャル＝右上のゲージ zoom:gauge）が映っているか。(3) record は auto にその秒の記録があるか（前後 3 秒）、saw は見たものと画面の場所、verdict は 一致（記録があり、決め手も見えた。cue にその決め手）・映像で訂正（記録と違うが決め手がはっきり映っている。cue にその決め手）・記録のみ（記録はあるが映像で決め手が見えない。言ってよいが責める見立てにはしない）・不明（言わない）。記録を無視しない: 記録に無いのに弱い印（アイコンの×・誰かが倒れた）だけで「自分が」と言わない。記録にあるのに映像で見えないだけで消さない。相手に×が付いたのに「たおした!」の通知が無いときはアシストか味方のキルなので、「キミが倒した」ではなく「倒すのに絡んだ」くらいにする（D123）。',
   '読み上げはずんだもんの声だが、語尾の「のだ」「なのだ」は使わない。「〜だね」「〜してる」「〜しよう」くらいのくだけた話し言葉で、友だちとリプレイを見ながら話す感じ。視聴者は「キミ」。です・ます調や「振り返ります」「見ていきましょう」のような硬い言い方はしない。intro は前置きなしで、いちばん大きい場面を一言でつかむ。',
   '画面に出る文字は、セリフの字幕と、telop（こうすべきという指摘）と、summary.points だけ。telop・points は「カンモンで乗っている人を先に落とす」のように、次にどうすべきかを短く言い切る（「ここ！」「根拠:」のような見出しや合図は書かない）。根拠は take の中で話す。',
   '1 文は 60 字以内。読み上げるので、記号・英字・カッコを避ける。人数は「2対4」、時刻は「1分40秒」のように言う。「最初に落ちた／倒した」と言ってよいのは、映像で 4 対 4 から 1 人目だと確かめたときだけ。それ以外は「味方が2人落ちて2対4になったところで」のように人数で言う。',
@@ -209,16 +210,17 @@ export const SCRIPT_GUIDE = [
 const clampStr = (s, n) => [...String(s ?? '').replace(/[\r\n]+/g, ' ').trim()].slice(0, n).join('');
 const strList = (a, max, n) => (Array.isArray(a) ? a : []).map(x => clampStr(x, n)).filter(Boolean).slice(0, max);
 // D122: 自分のデス・キル・スペシャルは、自動判定の記録と映像の決め手を照らし合わせた checks があるときだけ言える
-export const CHECK_KINDS = { self_death: '自分のデス', self_kill: '自分のキル', self_special: '自分のスペシャル' };
+export const CHECK_KINDS = { self_death: '自分のデス', self_kill: '自分のキル', self_special: '自分のスペシャル', self_carry: '自分がホコを持っていること' };
 const AUTO_KEY = { self_death: 'self_deaths', self_kill: 'self_kills', self_special: 'self_specials' };
 export const VERDICTS = ['一致', '映像で訂正', '記録のみ', '不明'];
-export const DECISIVE_CUES = { self_death: ['やられた相手の表示', '復活までの表示'], self_kill: ['たおした通知'], self_special: ['ゲージ'] };
+export const DECISIVE_CUES = { self_death: ['やられた相手の表示', '復活までの表示', 'イカランプの×'], self_kill: ['たおした通知'], self_special: ['ゲージ'], self_carry: ['イカランプのホコ印'] };
 const SAY_OK = ['一致', '映像で訂正', '記録のみ'];
 const SUBJ = '(キミ|自分)(が|は|も|って)';
 export const SELF_CLAIM = {
   self_death: new RegExp(SUBJ + '[^。、！？!?]{0,8}?(落ち|やられ|デス|倒され)(?!な|ず)'),
   self_kill: new RegExp(SUBJ + '[^。、！？!?]{0,8}?(倒し|キル|落とし|仕留め)(?!たい|な|ず)'),
-  self_special: new RegExp(SUBJ + '[^。、！？!?]{0,10}?(スペシャル|スペ)')
+  self_special: new RegExp(SUBJ + '[^。、！？!?]{0,10}?(スペシャル|スペ)'),
+  self_carry: new RegExp(SUBJ + '[^。、！？!?]{0,8}?(ガチホコ|ホコ)(を|も)?(持|運|担)(?!たない|たず)')
 };
 export const claimsIn = texts => Object.keys(SELF_CLAIM).filter(k => texts.some(t => SELF_CLAIM[k].test(String(t))));
 function normChecks(list, sc) {
@@ -231,9 +233,11 @@ function normChecks(list, sc) {
     if (!VERDICTS.includes(verdict)) throw new Error(`場面 ${id} の checks の verdict は ${VERDICTS.join(' / ')} のどれかです`);
     const saw = clampStr(c.saw, 120), cue = clampStr(c.cue, 30);
     if (!saw) throw new Error(`場面 ${id} の checks（${t}秒の${label}）に、見たものと画面の場所（saw）を書いてください`);
-    const rec = ((sc.auto && sc.auto[AUTO_KEY[kind]]) || []).some(x => Math.abs(x - t) <= AUTO_PAD);
+    const hasAuto = !!AUTO_KEY[kind];
+    const rec = hasAuto && ((sc.auto && sc.auto[AUTO_KEY[kind]]) || []).some(x => Math.abs(x - t) <= AUTO_PAD);
+    if (!hasAuto && (verdict === '記録のみ' || verdict === '映像で訂正')) throw new Error(`場面 ${id} の checks: ${label}は自動判定の記録が無いので、決め手が見えたら「一致」（cue に決め手）、見えなければ「不明」です（D126）`);
     if (typeof c.record !== 'boolean' || c.record !== rec) throw new Error(`場面 ${id} の checks: ${t}秒の${label}は、自動判定の記録に${rec ? 'あります' : 'ありません'}（scenes[].auto を見て record を ${rec} にしてください）`);
-    if ((verdict === '一致' || verdict === '記録のみ') && !rec) throw new Error(`場面 ${id} の checks: ${t}秒の${label}は記録に無いので「${verdict}」にはできません。決め手が映っていれば「映像で訂正」、見えなければ「不明」です`);
+    if (hasAuto && (verdict === '一致' || verdict === '記録のみ') && !rec) throw new Error(`場面 ${id} の checks: ${t}秒の${label}は記録に無いので「${verdict}」にはできません。決め手が映っていれば「映像で訂正」、見えなければ「不明」です`);
     if (verdict === '一致' && !DECISIVE_CUES[kind].includes(cue)) throw new Error(`場面 ${id} の checks: ${t}秒の${label}を「一致」にするには、決め手（cue）が ${DECISIVE_CUES[kind].join(' / ')} のどれかで、get_frames の zoom で見えていることが要ります。決め手が見えず記録だけなら「記録のみ」にしてください（D124）`);
     if (verdict === '映像で訂正' && !DECISIVE_CUES[kind].includes(cue)) throw new Error(`場面 ${id} の checks: ${t}秒の${label}を映像で訂正するには、決め手（cue）が ${DECISIVE_CUES[kind].join(' / ')} のどれかで、get_frames の zoom で見えていることが要ります。見えなければ「不明」にして台本では言わないでください（D122）`);
     out.push({ t, kind, record: rec, saw, cue, verdict });
