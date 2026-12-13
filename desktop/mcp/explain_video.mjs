@@ -113,8 +113,23 @@ export function autoOf(r, clip) {
   const l0 = r.downs && Array.isArray(r.downs.L0) ? r.downs.L0 : [];
   return {
     self_deaths: nums(r.deaths).filter(inC), self_kills: nums(r.kills).filter(inC), self_specials: nums(r.specials).filter(inC),
-    self_icon_down: l0.filter(iv => Array.isArray(iv) && Number.isFinite(iv[0]) && iv[0] <= b + AUTO_PAD && (Number.isFinite(iv[1]) ? iv[1] : iv[0]) >= a - AUTO_PAD)
+    self_icon_down: l0.filter(iv => Array.isArray(iv) && Number.isFinite(iv[0]) && iv[0] <= b + AUTO_PAD && (Number.isFinite(iv[1]) ? iv[1] : iv[0]) >= a - AUTO_PAD),
+    count: countOf(r, clip)
   };
+}
+/**
+ * D128: 場面の初めと終わりのカウント（自動判定の count_series。進んだ量＝100−のこり）と、どちらのチームが進めたか。
+ * どちらのチームが目標を持っている・進めているかを台本で言う前に、これを get_frames の zoom:count で確かめる。
+ * 自分が落ちている間・マップ中は読めず飛ぶことがある（D123）ので、その区間をまたぐときは映像を正とする。
+ */
+export const COUNT_MOVE = 2;
+export function countOf(r, clip) {
+  const [a, b] = clip;
+  const pts = (Array.isArray(r.count_series) ? r.count_series : []).filter(p => Array.isArray(p) && [0, 1, 2].every(i => Number.isFinite(p[i])) && p[0] >= a - 1 && p[0] <= b + 1);
+  if (pts.length < 2) return null;
+  const s = pts[0], e = pts[pts.length - 1], own = e[1] - s[1], enemy = e[2] - s[2];
+  const o = own >= COUNT_MOVE, en = enemy >= COUNT_MOVE;
+  return { from: { t: s[0], own: s[1], enemy: s[2] }, to: { t: e[0], own: e[1], enemy: e[2] }, own_gain: own, enemy_gain: enemy, moved: o && en ? 'both' : o ? 'own' : en ? 'enemy' : 'none' };
 }
 export function autoTotals(r) {
   const d = nums(r.deaths).length, dr = Number.isFinite(r.deaths_result) ? r.deaths_result : null;
@@ -137,7 +152,7 @@ export const SELF_CUES = {
   self_kill: '決め手は画面の下半分の中央に出る「〈名前〉をたおした!」の通知（zoom:notice）。相手の名前タグやアイコンに×が付いただけでは、味方のキルか自分のアシストかもしれない（D123）。そのときは「キミが倒した」と言わず「倒すのに絡んだ」くらいにする',
   self_carry: '誰がホコを持っているかは、上のイカランプのホコ印で見る（zoom:icons。ユーザーの言葉「誰が矛持ってるかもイカランプ見たらわかる」「イカランプのとこの武器がホコに変わらなかったっけ？」。ホコを持っている人のランプのブキの絵がガチホコの絵に変わる。録画ではまだ一度も見えていない。D126）。「ガチホコを失った!」は味方が落としたときにも出る（マヒマヒの 139.9 秒、ユーザーは持っていなかった）ので、これで自分が持っていたとは言わない。ホコの絵も、自分がホコの攻撃をしている姿も見えなければ「キミがホコを持って」と言わない。ホコを持って前に出た人が味方なら、味方の動きとして話す',
   count_hidden: '自分が落ちている間・マップを開いている間はカウントが読めず、復活後に一気に飛ぶ。自分のデスをまたぐカンモンの秒数やカウントの前後関係は数字を使わず映像で決める（D123）',
-  obj_team: 'ホコ・ヤグラ・エリア・アサリを「相手が持っている・進めている」「こっちが持っている・進めている」と言う前に、どちらのチームかを映像で決める（ユーザーの言葉「相手が持ってるか自チームが持ってるかをちゃんと判別してほしい」「ヤグラとかも同じく」。D127）。決め手は 2 つ。(1) カウントの数字の動き: 上のカウントで場面の中に数字が減ったほうのチームが進めている（自分の側の数字か相手の側かは、自分のランプがある側で決める）。数字が動かなければ「奪い合いで止まっていた」と言い、どちらかが進めたとは言わない（L7）。自分が落ちている間・マップ中は数字が読めないので使わない。(2) 目標の色: ホコを持っている人・ヤグラ・エリアの塗り・アサリのゴールの光が、自分のインク（自分の撃った弾や足元）と同じ色か。どちらの色か見分けられなければ「不明」。「ガチホコをうばった!」「ガチホコを失った!」などの文字やリードの表示だけでは決めない。ヤグラの自動判定の owner は試合中ずっと neutral のままのことがあり（PR #211）当てにしない',
+  obj_team: 'ホコ・ヤグラ・エリア・アサリを「相手が持っている・進めている」「こっちが持っている・進めている」と言う前に、どちらのチームかを映像で決める（ユーザーの言葉「相手が持ってるか自チームが持ってるかをちゃんと判別してほしい」「ヤグラとかも同じく」。D127）。決め手は 2 つ。(1) カウントの数字の動き: 上のカウントで場面の中に数字が減ったほうのチームが進めている（自分の側の数字か相手の側かは、自分のランプがある側で決める）。数字が動かなければ「奪い合いで止まっていた」と言い、どちらかが進めたとは言わない（L7）。自分が落ちている間・マップ中は数字が読めないので使わない。まず scenes[].auto.count（場面の初めと終わりのカウントと moved＝own / enemy / both / none、D128）を見て、get_frames の zoom:count で場面の初めと終わりの数字を確かめる。(2) 目標の色: ホコを持っている人・ヤグラ・エリアの塗り・アサリのゴールの光が、自分のインク（自分の撃った弾や足元）と同じ色か。どちらの色か見分けられなければ「不明」。「ガチホコをうばった!」「ガチホコを失った!」などの文字やリードの表示だけでは決めない。ヤグラの自動判定の owner は試合中ずっと neutral のままのことがあり（PR #211）当てにしない',
   self_special: '決め手は右上の自分のスペシャルゲージ（zoom:gauge）が満タンから、生きているうちに減ること。画面にスペシャルの演出が映っただけでは味方・敵のかもしれない',
   how_auto_decides: '自動判定はこれらの印のうち 2 つ以上が一致したものを記録にする（重みは較正前の初期値）。漏れも余分もある',
   sheet_too_small: 'コマの一覧（1 コマ 384×216）ではこれらの文字は読めない。言い切る前に get_frames の zoom で見る'
@@ -197,7 +212,7 @@ export const SCRIPT_GUIDE = [
   '映像で確かめたことは、場面ごとに seen（時刻つきの短い文 1〜6 個。例「1分32秒 自分がヤグラ横で敵を1人倒す」）に書く。映像と facts が食い違うときは、映像ではっきり見えたこと（決め手）だけを正として narration・take を書き、食い違いを seen に「下書きでは〜だが、映像では〜」と残す。見えた気がするだけなら、どちらも言わない（D122）。映像で見ても流れが動いていない場面は skip: true にしてよい（残りが 1 つ以上）。',
   '台本（script）の形: { "intro": ["文"]（1〜2文）, "scenes": [{ "id": "s1", "seen": ["文"], "checks": [{ "t": 秒, "kind": "self_death | self_kill | self_special", "record": true/false, "saw": "見たものと場所", "cue": "決め手", "verdict": "一致 | 映像で訂正 | 記録のみ | 不明" }], "narration": ["文"]（1〜3文。何が起きたか）, "take": ["文"]（1〜3文。見立て）, "telop": "20字以内。こうすべきという指摘", "skip": false }], "summary": { "points": ["20字以内"]（1〜3個。こうすべきという指摘）, "narration": ["文"]（1〜2文） } }',
   '書く前に knowledge.lessons（これまでの間違い）を読む。どれも「見えた気がすること」を決め手を確かめずに言い切ったか、記録と映像を照らし合わせなかったのが原因。',
-  '自分（キミ）のデス・キル・スペシャルを intro・narration・take・telop・summary で言うときは、その場面の checks に 1 つずつ書く（D122）。手順: (1) scenes[].auto の記録（self_deaths・self_kills・self_specials の秒）と auto_totals を見る。(2) その秒の前後を get_frames の zoom で見る。knowledge.self_cues の決め手（自分のデス＝相手のブキ名つきの「〈ブキ名〉でやられた!」か「復活まであと◯秒」か自分のイカランプの×。自分がホコを持っている＝自分のイカランプのホコ印。自分のキル＝「たおした」の通知 zoom:notice。自分のスペシャル＝右上のゲージ zoom:gauge）が映っているか。(3) record は auto にその秒の記録があるか（前後 3 秒）、saw は見たものと画面の場所、verdict は 一致（記録があり、決め手も見えた。cue にその決め手）・映像で訂正（記録と違うが決め手がはっきり映っている。cue にその決め手）・記録のみ（記録はあるが映像で決め手が見えない。言ってよいが責める見立てにはしない）・不明（言わない）。記録を無視しない: 記録に無いのに弱い印（アイコンの×・誰かが倒れた）だけで「自分が」と言わない。記録にあるのに映像で見えないだけで消さない。相手に×が付いたのに「たおした!」の通知が無いときはアシストか味方のキルなので、「キミが倒した」ではなく「倒すのに絡んだ」くらいにする（D123）。',
+  '自分（キミ）のデス・キル・スペシャルを intro・narration・take・telop・summary で言うときは、その場面の checks に 1 つずつ書く（D122）。手順: (1) scenes[].auto の記録（self_deaths・self_kills・self_specials の秒）と auto_totals を見る。(2) その秒の前後を get_frames の zoom で見る。knowledge.self_cues の決め手（自分のデス＝相手のブキ名つきの「〈ブキ名〉でやられた!」か「復活まであと◯秒」か自分のイカランプの×。自分がホコを持っている＝自分のイカランプのホコ印。自分のキル＝「たおした」の通知 zoom:notice。自分のスペシャル＝右上のゲージ zoom:gauge）が映っているか。(3) record は auto にその秒の記録があるか（前後 3 秒）、saw は見たものと画面の場所、verdict は 一致（記録があり、決め手も見えた。cue にその決め手）・映像で訂正（記録と違うが決め手がはっきり映っている。cue にその決め手）・記録のみ（記録はあるが映像で決め手が見えない。言ってよいが責める見立てにはしない）・不明（言わない）。記録を無視しない: 記録に無いのに弱い印（アイコンの×・誰かが倒れた）だけで「自分が」と言わない。記録にあるのに映像で見えないだけで消さない。相手に×が付いたのに「たおした!」の通知が無いときはアシストか味方のキルなので、「キミが倒した」ではなく「倒すのに絡んだ」くらいにする（D123）。ホコ・ヤグラ・エリア・アサリをどちらのチームが持っている・進めているかは、分析の土台なので場面ごとに必ず決める（D127・D128）: (1) scenes[].auto.count の moved（own＝自チームが進めた・enemy＝相手・both・none＝止まっていた）を見る。(2) get_frames の zoom:count で場面の初めと終わりの「のこり」を見て、記録と合うか確かめる（左が自チーム）。(3) 数字が読めない区間（自分のデス中・マップ中）や記録と映像が食い違うときは、持っている人・ヤグラ・エリアの色を自分のインクの色と比べる。(4) 決まったら checks に kind: obj_enemy か obj_own、cue に決め手を書く。',
   '読み上げはずんだもんの声だが、語尾の「のだ」「なのだ」は使わない。「〜だね」「〜してる」「〜しよう」くらいのくだけた話し言葉で、友だちとリプレイを見ながら話す感じ。視聴者は「キミ」。です・ます調や「振り返ります」「見ていきましょう」のような硬い言い方はしない。intro は前置きなしで、いちばん大きい場面を一言でつかむ。',
   '画面に出る文字は、セリフの字幕と、telop（こうすべきという指摘）と、summary.points だけ。telop・points は「カンモンで乗っている人を先に落とす」のように、次にどうすべきかを短く言い切る（「ここ！」「根拠:」のような見出しや合図は書かない）。根拠は take の中で話す。',
   '1 文は 60 字以内。読み上げるので、記号・英字・カッコを避ける。人数は「2対4」、時刻は「1分40秒」のように言う。「最初に落ちた／倒した」と言ってよいのは、映像で 4 対 4 から 1 人目だと確かめたときだけ。それ以外は「味方が2人落ちて2対4になったところで」のように人数で言う。',
@@ -246,6 +261,10 @@ function normChecks(list, sc) {
     if (hasAuto && (verdict === '一致' || verdict === '記録のみ') && !rec) throw new Error(`場面 ${id} の checks: ${t}秒の${label}は記録に無いので「${verdict}」にはできません。決め手が映っていれば「映像で訂正」、見えなければ「不明」です`);
     if (verdict === '一致' && !DECISIVE_CUES[kind].includes(cue)) throw new Error(`場面 ${id} の checks: ${t}秒の${label}を「一致」にするには、決め手（cue）が ${DECISIVE_CUES[kind].join(' / ')} のどれかで、get_frames の zoom で見えていることが要ります。決め手が見えず記録だけなら「記録のみ」にしてください（D124）`);
     if (verdict === '映像で訂正' && !DECISIVE_CUES[kind].includes(cue)) throw new Error(`場面 ${id} の checks: ${t}秒の${label}を映像で訂正するには、決め手（cue）が ${DECISIVE_CUES[kind].join(' / ')} のどれかで、get_frames の zoom で見えていることが要ります。見えなければ「不明」にして台本では言わないでください（D122）`);
+    if ((kind === 'obj_enemy' || kind === 'obj_own') && cue === 'カウントの数字の動き' && verdict === '一致' && sc.auto && sc.auto.count) {
+      const mv = sc.auto.count.moved, want = kind === 'obj_enemy' ? 'enemy' : 'own';
+      if (mv !== want && mv !== 'both') throw new Error(`場面 ${id} の checks: 自動判定のカウントでは、この場面で${mv === 'none' ? 'どちらの数字も進んでいません（奪い合いで止まっていた）' : mv === 'own' ? '自チームの数字が進んでいます' : '相手の数字が進んでいます'}（scenes[].auto.count）。${label}をカウントの動きで言うなら、get_frames の zoom:count で場面の初めと終わりの数字を見て、記録と合うか確かめてください。記録が読み違いなら、目標の色で確かめてください（D128）`);
+    }
     out.push({ t, kind, record: rec, saw, cue, verdict });
   }
   return out;

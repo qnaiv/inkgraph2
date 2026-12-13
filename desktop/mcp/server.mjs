@@ -88,6 +88,7 @@ const ZOOMS = {
   dpad: { box: [0, 520, 400, 720], what: '左下の十字キーのあたり（自分のデスの「やられた」が出る。裏付け）' },
   notice: { box: [180, 400, 1100, 720], what: '画面の下半分の中央（自分のキルの「〈名前〉をたおした!」が出る）' },
   gauge: { box: [1080, 0, 1280, 170], what: '右上のスペシャルゲージ（自分のスペシャル）' },
+  count: { box: [330, 85, 950, 205], what: '上のカウントの「のこり」とホコ・ヤグラのトラック（どちらのチームの数字が場面の中で減ったか。左が自チーム）' },
   icons: { box: [330, 0, 950, 90], what: '上のイカランプ（自分のランプの×、ホコを持つ人はブキの絵がホコの絵に変わる。自動判定は左チームの左端を自分として扱う。味方が同じころやられると×を取り違えやすい）' }
 };
 const zoomVf = (z, w) => { const [x0, y0, x1, y1] = ZOOMS[z].box; return `crop=iw*${x1 - x0}/1280:ih*${y1 - y0}/720:iw*${x0}/1280:ih*${y0}/720,scale=${w}:-2`; };
@@ -235,7 +236,7 @@ const TOOLS = [
         times: { type: 'array', items: { type: 'number' }, minItems: 1, maxItems: MAX_FRAMES, description: '見たい時刻（秒）' },
         base: { type: 'string', enum: ['battle', 'video'], description: '既定 battle＝バトル開始からの秒。video＝録画の先頭からの秒' },
         width: { type: 'integer', minimum: 160, maximum: 1280, description: '画像の幅。既定 640' },
-        zoom: { type: 'string', enum: ['dpad', 'notice', 'gauge', 'icons'], description: 'その場所だけを切り出して拡大する（D122）。dpad＝左下の十字キーのあたり、notice＝下半分の中央（キルの通知）、gauge＝右上のスペシャルゲージ、icons＝上の人数アイコン。自分のデス・キル・スペシャルの決め手を確かめるときに使う' }
+        zoom: { type: 'string', enum: ['dpad', 'notice', 'gauge', 'icons', 'count'], description: 'その場所だけを切り出して拡大する（D122）。dpad＝左下の十字キーのあたり、notice＝下半分の中央（キルの通知）、gauge＝右上のスペシャルゲージ、icons＝上の人数アイコン、count＝上のカウントの「のこり」とホコ・ヤグラのトラック（D128。どちらのチームが進めたかを場面の初めと終わりで比べる）。自分のデス・キル・スペシャルやチームの決め手を確かめるときに使う' }
       },
       required: ['id', 'times'], additionalProperties: false
     }
