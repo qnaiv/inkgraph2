@@ -50,4 +50,27 @@ function frame(own, enemy, style, dy = 7) {
 check(isAreaRule('ガチエリア') && !isAreaRule('ガチヤグラ') && !isAreaRule(null) && !isTowerRule('ガチエリア'), '(10) ルールの判定: エリアはヤグラ用の読み取りを使わない');
 check(isAsariRule('ガチアサリ') && !isAsariRule('ガチエリア') && !isAsariRule(null) && !isAreaRule('ガチアサリ') && !isHokoRule('ガチアサリ') && !isTowerRule('ガチアサリ'), '(11) D112: ガチアサリは、エリアと同じパネルの読み取りを使う（ルールの判定は別）');
 
+
+// D132: エリアを取っているチーム。取っている側のパネルがそのチームの色で塗られる（クサヤ温泉 1 試合の 15 枚。PC で録画から切り出し、人が確かめた値）
+{
+  const { holderFrames } = await import('./lib/holder_bands.mjs'); const { areaHolder } = await import('../src/core/area_count.js');
+  const bad = []; for (const m of holderFrames('area_holder')) { const b = areaHolder(m.fr, m.th), got = b ? (b.owner === 'neutral' ? 'none' : b.owner) : null; if (got !== m.holder) bad.push(`${m.file} ${m.holder}→${got}`); }
+  check(bad.length === 0, '(D132a) パネルの色で、取っているチーム（自・相手・誰も）が 15 枚とも分かる', bad.join(', '));
+  const rows = [0, 1, 2, 3, 4, 5].map(t => ({ t, own: [100, 99, 98, 97, 97, 97][t], enemy: 100, grid: true, marker: { owner: ['neutral', 'own', 'own', 'own', 'enemy', 'enemy'][t] } }));
+  const S = areaSeries(rows).map(s => s.owner[0]).join(''), A = areaSeries(rows, 5, { holder: false }).every(s => s.owner === 'neutral');
+  check(S.slice(1, 4) === 'ooo' && A, '(D132b) 秒ごとの取っているチーム。アサリ（holder: false）は読まない', S);
+}
+// D139: 結果画面の見出しが読めず、あとで YOLO がルールを埋めた試合も、取っておいた行から推移と持ち主を作り直せる（録画の確認で、そうした エリア 19 試合の count_series が空だった）
+{
+  const { ruleSeries } = await import('../src/core/analyzer.js');
+  const rows = [0, 1, 2, 3, 4, 5].map(t => ({ t, own: [100, 99, 98, 97, 97, 97][t], enemy: 100, grid: true, marker: { owner: ['neutral', 'own', 'own', 'own', 'enemy', 'enemy'][t] } }));
+  const rec = { battle: [0, 6], own_deaths: [], own_kills: [], special: [] };
+  ruleSeries(rec, null, { tower: [], area: rows, hoko: [] });
+  const before = !(rec.tower_series && rec.tower_series.length) && rec.tower_rows.length === 0;
+  Object.defineProperty(rec, '_ruleRows', { value: { tower: [], area: rows, hoko: [] }, enumerable: false });
+  ruleSeries(rec, 'ガチエリア', rec._ruleRows);
+  const after = rec.tower_series.length === 6 && rec.tower_series[2].owner === 'own' && rec.tower_rows.length === 6;
+  const dropped = !('_ruleRows' in structuredClone(rec)) && !JSON.stringify(rec).includes('_ruleRows');
+  check(before && after && dropped, '(D139) ルールがあとで決まった試合も、推移と持ち主を作り直せる（取っておいた行は保存・送信に乗らない）', `${before} ${after} ${dropped}`);
+}
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nALL PASSED'); process.exit(fails ? 1 : 0);

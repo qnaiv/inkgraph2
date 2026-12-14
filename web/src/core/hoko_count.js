@@ -1,6 +1,8 @@
 // ガチホコバトルの「のこり」カウント。トラックの下に、しずく形のバッジ（チーム色。白い数字）が 2 つ出る。数字の見本は、エリアと同じもの（area_digits.js）を使う。
 import { crop, hsv, hueDist, components, morphOpen3, resizeArea } from './img.js';
 import { classify } from './area_count.js';
+import { hokoIcon } from './hoko_holder.js';
+import { ownerTrack } from './owner_track.js';
 // 1280x720 座標。バッジはトラックの下（y≈118〜185）、x は 330〜950 の間を動く
 export const HOKO_BAND = [330, 110, 950, 200];
 /** しずく形（チーム色の塊）を探し、その中の白い数字（1〜3 桁）を読む。読めなければ null。塊が複数あれば、数字らしい塊のうち一番大きいもの */
@@ -23,7 +25,7 @@ export function readBadge(band, hue) {
 /** th = [自チームの色相, 敵チームの色相]（試合の最初に決まる） */
 export function hokoRow(fr, t, th) {
   const band = crop(fr, ...HOKO_BAND);
-  return { t: Math.round(t * 10) / 10, own: readBadge(band, th[0]), enemy: readBadge(band, th[1]), marker: null };
+  return { t: Math.round(t * 10) / 10, own: readBadge(band, th[0]), enemy: readBadge(band, th[1]), marker: hokoIcon(fr, th) }; // D131: ホコの印で持っているチーム
 }
 /**
  * のこりは減る一方（その時までの最短）。読み違い（地図を開いたときの塗りなど）は短く散発するので、
@@ -37,5 +39,7 @@ export function hokoSeries(rows) {
     let e = 0; for (let j = 1; j < n; j++) if (best[j] >= best[e]) e = j; const pick = new Map(); for (let j = n ? e : -1; j >= 0; j = prev[j]) pick.set(pts[j][0], pts[j][1]);
     let cur = 100; return grid.map((_, i) => { if (pick.has(i) && pick.get(i) < cur) cur = pick.get(i); return cur; }); };
   const ro = chain('own'), re = chain('enemy');
-  return grid.map((r, i) => ({ t: r.t, count_own: 100 - ro[i], count_enemy: 100 - re[i], diff: re[i] - ro[i], owner: 'neutral' }));
+  // D131: 持っているチーム（owner）は、ホコの印の色（hoko_holder.js）を前後 1 秒の多数決で決め、のこりが片方だけ減っていればそちらを信じる（owner_track.js）
+  const ow = ownerTrack(grid, ro, re);
+  return grid.map((r, i) => ({ t: r.t, count_own: 100 - ro[i], count_enemy: 100 - re[i], diff: re[i] - ro[i], owner: ow[i] }));
 }

@@ -3,6 +3,7 @@ import { effective, resultOf, matchOwner, specialStats, finalCount } from './ana
 import { fixState, diffOf, safeId } from './fix_pack.js';
 import { aggregate } from './ai_summary.js';
 import { matchTags } from './match_tags.js';
+import { holderRuns } from './core/owner_track.js';
 
 const r1 = v => Math.round(v * 10) / 10;
 const norm = s => (typeof s === 'string' ? (/WIN/i.test(s) ? 'WIN' : /LOSE/i.test(s) ? 'LOSE' : null) : null);
@@ -22,11 +23,27 @@ function diagOf(m) {
   const rs = m.result_screen || {};
   return { hud_layout: m.hud_layout || null, rule_software: rs.mode ?? null, rule_source: rs.mode_source ?? null, mode_guess: rs.mode_guess ?? null, yolo_disagree: rs.yolo_disagree ?? null, match_type_software: m.match_type ?? rs.match_type ?? null, match_type_source: m.match_type_source ?? null, count_evidence: m.count_evidence ?? null, count_check: m.count_check ?? null, confidence: m.confidence ?? rs.confidence ?? null };
 }
-/** カウントの推移（開始からの秒, 自, 相手）。長い試合でも 300 行に収める */
+/** カウントの推移（開始からの秒, 自, 相手[, 1=読めなかった区間をつないだ推定値（D123）]）。長い試合でも 300 行に収める */
 function countSeries(m, b0) {
   const s = m.tower_series || [], step = Math.max(1, Math.ceil(s.length / 300)), out = [];
-  for (let i = 0; i < s.length; i += step) out.push([r1(s[i].t - b0), s[i].own, s[i].enemy]);
+  for (let i = 0; i < s.length; i += step) out.push(s[i].est ? [r1(s[i].t - b0), s[i].own, s[i].enemy, 1] : [r1(s[i].t - b0), s[i].own, s[i].enemy]);
   return out;
+}
+
+/**
+ * D133: ヤグラ・ホコ・エリアで、持っている・乗っている・取っているチームの区間 [開始秒, 終了秒, 'own'|'enemy'|'none']（バトル開始からの秒）。
+ * ヤグラは乗っている印の色、ホコはトラック上のホコの印、エリアはパネルの色で決め、のこりが片方だけ減っていればそちらを信じる。ほかのルールは null
+ */
+const HOLDER_RULES = ['ガチヤグラ', 'ガチホコバトル', 'ガチエリア'];
+function holderOf(m, rule, b0) {
+  if (!HOLDER_RULES.includes(rule) || !(m.tower_series || []).length) return null;
+  return holderRuns(m.tower_series).map(([a, b, o]) => [r1(a - b0), r1(b - b0), o]);
+}
+/** D133: イカランプでやられた時刻（味方 3 人と相手 4 人。自分は deaths）。[バトル開始からの秒, ランプの位置 1〜3 / 0〜3]。トリカラは人数の枠が違うので null */
+function lampDeathsOf(m, b0) {
+  const sd = m.squid_down; if (!sd || m.hud_layout === 'tricolor') return null;
+  const pick = ks => ks.flatMap(k => (sd[k] || []).map(e => [r1(e.start - b0), +k.slice(1)])).sort((a, b) => a[0] - b[0]);
+  return { ally: pick(['L1', 'L2', 'L3']), enemy: pick(['R0', 'R1', 'R2', 'R3']) };
 }
 
 /** 試合 1 件 → record（ai_summary.js の先頭に形を書いてある） */
@@ -52,7 +69,7 @@ export function toRecord(m) {
     first_death: deaths.length ? deaths[0] : null,
     tags,
     video: m.recording && m.recording.path ? { path: m.recording.path, file: m.recording.file || null, t0: Number.isFinite(m.recording.t0) ? m.recording.t0 : null, battle_start_pos: Number.isFinite(m.recording.t0) ? r1(b0 - m.recording.t0) : null, bytes: m.recording.bytes || null } : null,
-    diag: diagOf(m), count_series: countSeries(m, b0), corrections: correctionsOf(m, b0)
+    diag: diagOf(m), count_series: countSeries(m, b0), holder: holderOf(m, r.mode, b0), lamp_deaths: lampDeathsOf(m, b0), corrections: correctionsOf(m, b0)
   };
 }
 

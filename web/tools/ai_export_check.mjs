@@ -33,8 +33,16 @@ const mk = (i, o = {}) => ({
   check(r.id === 'm1' && r.result === 'LOSE' && r.rule === 'ガチヤグラ' && r.stage === 'チョウザメ造船' && r.battle_sec === 180, '(4) record: 勝敗・ルール・ステージ・長さ', JSON.stringify(r));
   check(JSON.stringify(r.deaths) === '[19.3,50]' && r.first_death === 19.3 && r.owner === 'self' && r.fix === 'none', '(5) record: デスは開始からの秒、最初のデス、自分の試合、要修正なし');
   check(r.special.ready === 1 && r.special.activated === 1 && r.special.lost === 0, '(6) record: スペシャル', JSON.stringify(r.special));
-  const bad = Object.keys(r).filter(k => !['id', 'created', 'owner', 'fix', 'match_type', 'rule', 'stage', 'result', 'battle_sec', 'ka', 'deaths_result', 'deaths', 'death_ctx', 'kills', 'special', 'first_death', 'tags', 'video', 'diag', 'count_series', 'corrections'].includes(k));
+  const bad = Object.keys(r).filter(k => !['id', 'created', 'owner', 'fix', 'match_type', 'rule', 'stage', 'result', 'battle_sec', 'ka', 'deaths_result', 'deaths', 'death_ctx', 'kills', 'special', 'first_death', 'tags', 'video', 'diag', 'count_series', 'holder', 'lamp_deaths', 'corrections'].includes(k));
   check(bad.length === 0, '(7) record は決まった項目だけ（画像・検出用の信号・録画の中身は入らない）', bad.join(',')); }
+
+// D133: 持っているチームの区間（バトル開始からの秒）と、味方・相手がやられた時刻
+{ const ts = [0, 1, 2, 3, 4, 5].map(t => ({ t: 1000 + t, own: 100, enemy: 100, owner: ['neutral', 'own', 'own', 'enemy', 'enemy', 'neutral'][t] }));
+  const r = toRecord(mk(9, { extra: { tower_series: ts, squid_down: { L0: [{ start: 1020, end: 1026 }], L2: [{ start: 1040.04, end: 1046 }], R1: [{ start: 1030, end: 1036 }], R3: [{ start: 1010, end: 1016 }] } } }));
+  check(JSON.stringify(r.holder) === '[[0,1,"none"],[1,3,"own"],[3,5,"enemy"],[5,5,"none"]]', '(D133a) holder: 区間 [開始, 終了, own/enemy/none]', JSON.stringify(r.holder));
+  check(JSON.stringify(r.lamp_deaths) === '{"ally":[[40,2]],"enemy":[[10,3],[30,1]]}', '(D133b) lamp_deaths: 味方（自分を除く）と相手のやられた時刻と位置', JSON.stringify(r.lamp_deaths));
+  const a = toRecord(mk(10, { rule: 'ガチアサリ', extra: { tower_series: ts } })), t3 = toRecord(mk(11, { extra: { tower_series: ts, hud_layout: 'tricolor', squid_down: { R0: [{ start: 1010, end: 1012 }] } } }));
+  check(a.holder === null && t3.lamp_deaths === null, '(D133c) アサリは holder なし、トリカラは lamp_deaths なし'); }
 
 // 2b. b22: 録画の位置・検出の根拠・人の訂正（訂正前/後）
 { const r = toRecord(mk(6, { deaths: [20, 80], extra: {

@@ -103,7 +103,7 @@ export class Analyzer {
     if (!m.th) { if (tp && m.hueN < 60) { C.hueHist(crops, 0, m.hist[0]); C.hueHist(crops, 1, m.hist[1]); m.hueN++; }
       m.pend.push([f, crops, mp ? fr : null]);
       if (m.hueN >= 60) this.fixHue(); } else this.iconStep(f, crops, mp ? fr : null);
-    if (tp && m.th) { let grid = false; if (t >= this.towerNext) { this.towerNext = t + 1.0 - 1e-6; grid = true; } const row = T.towerRow(A, fr, m.th, t); row.grid = grid; m.tower.push(row); if (grid) { m.area.push(areaRow(fr, t)); m.hoko.push(hokoRow(fr, t, m.th)); } } // D104: ガチエリアの「のこり」。ルールは試合の最後に分かるので、毎秒読んでおき、ルールが合うときだけ使う
+    if (tp && m.th) { let grid = false; if (t >= this.towerNext) { this.towerNext = t + 1.0 - 1e-6; grid = true; } const row = T.towerRow(A, fr, m.th, t); row.grid = grid; m.tower.push(row); if (grid) { m.area.push(areaRow(fr, t, m.th)); m.hoko.push(hokoRow(fr, t, m.th)); } } // D104: ガチエリアの「のこり」。ルールは試合の最後に分かるので、毎秒読んでおき、ルールが合うときだけ使う
     if (m.spPrev <= 0.2 && gw > 0.2) this.onEvent({ type: 'special_ready', t });
     if (m.spPrev > 0.2 && gw <= 0.2) this.onEvent({ type: 'special_end', t });
     m.spPrev = gw;
@@ -163,22 +163,9 @@ export class Analyzer {
     rec.enemy_icons = (rs.board && ownRow) ? rs.board.filter(b => b.group === (ownRow.group === 'top' ? 'bot' : 'top')).map(b => ({ slot: `${b.group}${b.idx}`, icon: b.icon })) : [];
     // D65: 味方 4 人（自分を含む）のブキのアイコンも同じ形で保存する。自分の行には own:true を付ける（自分のブキの集計用）
     rec.ally_icons = (rs.board && ownRow) ? rs.board.filter(b => b.group === ownRow.group).map(b => (b.own ? { slot: `${b.group}${b.idx}`, icon: b.icon, own: true } : { slot: `${b.group}${b.idx}`, icon: b.icon })) : [];
-    if (isTowerRule(rs.mode) && m.tower.length) tagEvents(rec, T.series(m.tower));
-    else if ((isAreaRule(rs.mode) || isAsariRule(rs.mode)) && m.area && m.area.length) tagEvents(rec, areaSeries(m.area));
-    else if (isHokoRule(rs.mode) && m.hoko && m.hoko.length) tagEvents(rec, hokoSeries(m.hoko));
-    if (isTowerRule(rs.mode)) {
-      rec.tower_rows = m.tower.map(r => ({ t: r.t, own: r.own, enemy: r.enemy, g: r.grid ? 1 : 0, o: r.marker ? r.marker.owner[0] : null }));
-      rec.tower_raw = m.tower.length;
-    } else if (isAreaRule(rs.mode) || isAsariRule(rs.mode)) {
-      rec.tower_rows = (m.area || []).map(r => ({ t: r.t, own: r.own, enemy: r.enemy, g: 1, o: null }));
-      rec.tower_raw = (m.area || []).length;
-    } else if (isHokoRule(rs.mode)) {
-      rec.tower_rows = (m.hoko || []).map(r => ({ t: r.t, own: r.own, enemy: r.enemy, g: 1, o: null }));
-      rec.tower_raw = (m.hoko || []).length;
-    } else {
-      rec.tower_rows = [];
-      rec.tower_raw = 0;
-    }
+    // D139: 結果画面の見出しが読めない試合は、あとで YOLO がルールを埋める（worker.js）。そのとき推移と持ち主を作り直せるよう、読みの行を取っておく（列挙されないので保存・送信には乗らない）
+    if (!rs.mode) Object.defineProperty(rec, '_ruleRows', { value: { tower: m.tower, area: m.area || [], hoko: m.hoko || [] }, enumerable: false, configurable: true });
+    ruleSeries(rec, rs.mode, { tower: m.tower, area: m.area || [], hoko: m.hoko || [] });
     this.cur = null; this.state = 'idle'; this.deathLatch.reset(); this.liveSp.reset(); this.onMatch(rec);
   }
 }
@@ -369,13 +356,35 @@ export function buildMatch(m, no, srcH, ctx = {}) {
   if (rec.hud_layout !== 'tricolor') for (const e of rec.own_kills) { const [a, b] = aliveAt(rec, e.start - 1.0); e.alive_before = `${a}v${b}`; }
   return rec;
 }
+/** D139: ルールが決まった試合の「のこり」の推移・持ち主（tower_series）と、見直し用の行（tower_rows）を作る。
+ *  ルールが結果画面から読めず、あとで YOLO が埋めた試合も、ここを呼び直せば同じものができる（rows は rec._ruleRows） */
+export function ruleSeries(rec, mode, rows) {
+  const { tower = [], area = [], hoko = [] } = rows || {};
+  if (isTowerRule(mode) && tower.length) tagEvents(rec, T.series(tower));
+  else if ((isAreaRule(mode) || isAsariRule(mode)) && area.length) tagEvents(rec, areaSeries(area, 5, { holder: isAreaRule(mode) }));
+  else if (isHokoRule(mode) && hoko.length) tagEvents(rec, hokoSeries(hoko));
+  if (isTowerRule(mode)) {
+    rec.tower_rows = tower.map(r => ({ t: r.t, own: r.own, enemy: r.enemy, g: r.grid ? 1 : 0, o: r.marker ? r.marker.owner[0] : null }));
+    rec.tower_raw = tower.length;
+  } else if (isAreaRule(mode) || isAsariRule(mode)) {
+    rec.tower_rows = area.map(r => ({ t: r.t, own: r.own, enemy: r.enemy, g: 1, o: isAreaRule(mode) && r.marker ? r.marker.owner[0] : null }));
+    rec.tower_raw = area.length;
+  } else if (isHokoRule(mode)) {
+    rec.tower_rows = hoko.map(r => ({ t: r.t, own: r.own, enemy: r.enemy, g: 1, o: r.marker ? r.marker.owner[0] : null }));
+    rec.tower_raw = hoko.length;
+  } else {
+    rec.tower_rows = [];
+    rec.tower_raw = 0;
+  }
+  return rec;
+}
 export function tagEvents(m, S) {
   const end = m.battle[1], W = t => T.wp(T.at(S, t), t, end, aliveAt(m, t)); const ev = [];
   for (const [kind, lst, key] of [['own_death', m.own_deaths, 'start'], ['own_kill', m.own_kills, 'start'], ['special', m.special, 'ready']]) for (const e of lst) {
     const t = e[key], s = T.at(S, t - 0.5); e.phase = T.phase(s); e.count = s ? `${s.count_own}-${s.count_enemy}` : null; e.count_diff = s ? s.diff : null;
     if (kind !== 'special') { const b = W(t - 1.0), a = W(t + 1.5); e.wp_before = +b.toFixed(3); e.wp_after = +a.toFixed(3); e.wp_delta = +(a - b).toFixed(3); ev.push({ kind, t, delta: e.wp_delta, phase: e.phase, count: e.count }); } }
-  m.tower_series = S.map(s => ({ t: s.t, own: s.count_own, enemy: s.count_enemy, owner: s.owner }));
+  m.tower_series = S.map(s => ({ t: s.t, own: s.count_own, enemy: s.count_enemy, owner: s.owner, ...(s.est ? { est: 1 } : {}) })); // D123: est=1 は読めなかった区間を直線でつないだ推定値
   m.top_swings = ev.sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta)).slice(0, 3); return m;
 }
 /** re-tag phase / win probability after manual corrections (uses stored tower_series) */
-export function retag(m) { if (!m.tower_series || !m.tower_series.length) return m; const S = m.tower_series.map(s => ({ t: s.t, count_own: s.own, count_enemy: s.enemy, diff: s.own - s.enemy, owner: s.owner })); return tagEvents(m, S); }
+export function retag(m) { if (!m.tower_series || !m.tower_series.length) return m; const S = m.tower_series.map(s => ({ t: s.t, count_own: s.own, count_enemy: s.enemy, diff: s.own - s.enemy, owner: s.owner, ...(s.est ? { est: true } : {}) })); return tagEvents(m, S); }

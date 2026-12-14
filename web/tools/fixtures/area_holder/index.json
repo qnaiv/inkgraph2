@@ -1,0 +1,125 @@
+{
+  "note": "画面上部(1280x720のy0-240、全幅)のjpgと同時刻の全画面(640x360、低画質)のペア。1試合: クサヤ温泉 20261103_0054_bankara_challenge_勝ち(own=緑,enemy=紫/ピンク)。holderは「今どちらが確保してカウントを減らしているか」。のこりの数字が減っている側=その瞬間の保持側。「リード!」表示は数字が小さい側(勝利に近い側)に付くだけで、保持側とは限らない(例: area_t24は自分が確保した直後だが、相手がそれまでの貯金でまだリードしている)。",
+  "items": [
+    {
+      "file": "area_t24_header.jpg",
+      "full": "area_t24_full.jpg",
+      "source": "クサヤ温泉 20261103_0054_bankara_challenge_勝ち",
+      "t": 24,
+      "holder": "own",
+      "how": "「ガチエリア確保した!」表示。自分のこり100→98に減り始めた直後(相手のこり85は変化なし)。リード表示は数字が小さい相手側に付いている(保持と現在のリードは別)"
+    },
+    {
+      "file": "area_t28_header.jpg",
+      "full": "area_t28_full.jpg",
+      "source": "クサヤ温泉 20261103_0054_bankara_challenge_勝ち",
+      "t": 28,
+      "holder": "own",
+      "how": "自分のこりが98→91と減り続けている(相手のこり85は変化なし)。自分が確保を継続中"
+    },
+    {
+      "file": "area_t72_header.jpg",
+      "full": "area_t72_full.jpg",
+      "source": "クサヤ温泉 20261103_0054_bankara_challenge_勝ち",
+      "t": 72,
+      "holder": "own",
+      "how": "「ガチエリア確保した!」(t=64)の後、自分のこりが79→76→69と減り続けている(相手のこり68は変化なし)。リード表示も自分側に付いている"
+    },
+    {
+      "file": "area_t80_header.jpg",
+      "full": "area_t80_full.jpg",
+      "source": "クサヤ温泉 20261103_0054_bankara_challenge_勝ち",
+      "t": 80,
+      "holder": "own",
+      "how": "自分のこりが62まで減り続けている(相手のこり68は変化なし)。確保を継続中"
+    },
+    {
+      "file": "area_t88_header.jpg",
+      "full": "area_t88_full.jpg",
+      "source": "クサヤ温泉 20261103_0054_bankara_challenge_勝ち",
+      "t": 88,
+      "holder": "own",
+      "how": "自分のこりが49まで減り続けている(相手のこり68は変化なし)。このあと試合終了まで自分が確保を継続する"
+    },
+    {
+      "file": "area_t16_header.jpg",
+      "full": "area_t16_full.jpg",
+      "source": "クサヤ温泉 20261103_0054_bankara_challenge_勝ち",
+      "t": 16,
+      "holder": "enemy",
+      "how": "相手のこりが100→95と減っている(自分のこり100は変化なし)。試合開始直後、相手が先に確保した状態"
+    },
+    {
+      "file": "area_t20_header.jpg",
+      "full": "area_t20_full.jpg",
+      "source": "クサヤ温泉 20261103_0054_bankara_challenge_勝ち",
+      "t": 20,
+      "holder": "enemy",
+      "how": "相手のこりが95→88と減り続けている(自分のこり100は変化なし)。リード表示も相手側に付いている"
+    },
+    {
+      "file": "area_t44_header.jpg",
+      "full": "area_t44_full.jpg",
+      "source": "クサヤ温泉 20261103_0054_bankara_challenge_勝ち",
+      "t": 44,
+      "holder": "enemy",
+      "how": "「ガチエリア確保された!」表示(自分視点で相手に奪い返された、の意味)。数字は更新アニメ待ちで双方止まって見えるが、直後から相手のこりが減り始める"
+    },
+    {
+      "file": "area_t48_header.jpg",
+      "full": "area_t48_full.jpg",
+      "source": "クサヤ温泉 20261103_0054_bankara_challenge_勝ち",
+      "t": 48,
+      "holder": "enemy",
+      "how": "t=44で奪い返された直後。相手のこりが85→80と減り始めている(自分のこり79は変化なし)"
+    },
+    {
+      "file": "area_t52_header.jpg",
+      "full": "area_t52_full.jpg",
+      "source": "クサヤ温泉 20261103_0054_bankara_challenge_勝ち",
+      "t": 52,
+      "holder": "enemy",
+      "how": "相手のこりが80→74と減り続けている(自分のこり79は変化なし)。リード表示も相手側に付いている"
+    },
+    {
+      "file": "area_t0_header.jpg",
+      "full": "area_t0_full.jpg",
+      "source": "クサヤ温泉 20261103_0054_bankara_challenge_勝ち",
+      "t": 0,
+      "holder": "none",
+      "how": "試合開始直後、双方のこり100/100で変化なし。リード表示も出ていない、誰も確保していない状態"
+    },
+    {
+      "file": "area_t4_header.jpg",
+      "full": "area_t4_full.jpg",
+      "source": "クサヤ温泉 20261103_0054_bankara_challenge_勝ち",
+      "t": 4,
+      "holder": "none",
+      "how": "同上、100/100のまま変化なし"
+    },
+    {
+      "file": "area_t8_header.jpg",
+      "full": "area_t8_full.jpg",
+      "source": "クサヤ温泉 20261103_0054_bankara_challenge_勝ち",
+      "t": 8,
+      "holder": "none",
+      "how": "同上、100/100のまま変化なし。別の場所から見た画面"
+    },
+    {
+      "file": "area_t12_header.jpg",
+      "full": "area_t12_full.jpg",
+      "source": "クサヤ温泉 20261103_0054_bankara_challenge_勝ち",
+      "t": 12,
+      "holder": "none",
+      "how": "中央ののこりバッジが緑/ピンクの分割表示(せめぎ合い中)。双方100/100のまま、どちらも確保しきっていない"
+    },
+    {
+      "file": "area_t60_header.jpg",
+      "full": "area_t60_full.jpg",
+      "source": "クサヤ温泉 20261103_0054_bankara_challenge_勝ち",
+      "t": 60,
+      "holder": "none",
+      "how": "「カウントストップされた!」表示の直後。自分79・相手68とも数字が止まっており、どちらも確保できていない一瞬"
+    }
+  ]
+}

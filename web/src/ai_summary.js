@@ -7,6 +7,7 @@
 //     death_ctx:[{ t, alive:'3v4'(直前の生存人数。自チームは自分を含む), man:'up'|'even'|'down'(人数差), phase:'抑え'|'打開'|'互角'|null(カウントを読めたとき=ヤグラ・エリア・ホコだけ), tags:['sp_lost'|'early'|'late'|'redeath'|'trade'|'down'|'up'|'osae'|'dakai'](b03。無い・空の場合あり) }]（古い書き出しには無い）,
 //     special:{ ready, lost, activated }, first_death:秒|null,
 //     tags:{ length:'short'|'normal'|'long'|null, performance:'good|mid|poor'+'_win|_lose'|null, count:{ first_lead, lead_changes, max_lead, max_behind, endgame_delta, flow }|null(カウントを読めた試合（ヤグラ・エリア・ホコ）だけ) }（古い書き出しには無い） }
+//     holder:[[開始秒, 終了秒, 'own'|'enemy'|'none']]|null(ヤグラ=乗っている・ホコ=持っている・エリア=取っているチームの区間。D133), lamp_deaths:{ ally:[[秒, 1〜3]], enemy:[[秒, 0〜3]] }|null(イカランプでやられた時刻。自分は deaths。D133)
 export const FORMAT = 1;
 export const SESSION_GAP_MIN = 60;   // 今日の連戦: 試合の間隔がこれ以上空いたら区切る（案）
 export const LAST_N = 20;            // 直近 N 試合（案）
