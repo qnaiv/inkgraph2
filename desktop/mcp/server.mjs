@@ -50,7 +50,8 @@ function loadTruth(id) {
   try { return { file, t: JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch (e) { throw new Error(`${row.file} を読めませんでした: ${e.message}`); }
 }
 const loadRawRecords = () => { const r = readJson('records.json'); if (!Array.isArray(r)) throw new Error('records.json の形が違います（配列ではありません）'); return r; };
-// ---- D142: sendou.ink の Scanner の読み ----
+// ---- D142/D143: sendou.ink の Scanner の読み ----
+// D143: 試合中に読んだ試合は records.json の scanner_reading にある。それを優先する。
 // desktop/scanner/scan.mjs が ai-export/scanner/<試合ID>.json（読みの添え書き）を書いた試合は、読み取りに当たる項目を Scanner の読みに差し替える。
 // INKGRAPH_READING=inkgraph で差し替えをやめる（get_analysis は reading:"inkgraph" でも元の読みを返す）。
 let scannerMod = null, scannerPromise = null;
@@ -77,8 +78,14 @@ const scannerOff = () => process.env.INKGRAPH_READING === 'inkgraph';
 /** records.json の試合。Scanner の読みがある試合は差し替える（raw=true なら InkGraph の読みのまま） */
 function loadRecords(raw = false) {
   const recs = loadRawRecords();
-  if (raw || scannerOff() || !scannerMod) return recs;
-  return recs.map(r => { const side = r && r.id ? loadSidecar(r.id) : null; return side ? scannerMod.overlayRecord(r, side) : r; });
+  if (raw || scannerOff() || !scannerMod) return recs.map(r => { if (!r || r.scanner_reading === undefined) return r; const { scanner_reading, ...rest } = r; return rest; });
+  return recs.map(r => {
+    if (!r || !r.id) return r;
+    const { scanner_reading: live, ...rest } = r;
+    // D143: 試合中に読んだもの（record.scanner_reading）を先に使い、無ければ録画を読み直した添え書き（ai-export/scanner/<id>.json）
+    const side = live && live.reading ? { id: r.id, reading: live.reading, scanned_at: live.at || null, read_by: live.read_by || 'live', sendou_commit: live.sendou_commit || null } : loadSidecar(r.id);
+    return side ? scannerMod.overlayRecord(rest, side) : rest;
+  });
 }
 
 const ms = r => { const t = Date.parse(r.created || ''); return Number.isFinite(t) ? t : 0; };

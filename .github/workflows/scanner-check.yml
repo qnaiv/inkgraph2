@@ -1,0 +1,42 @@
+name: Scanner check (同梱 Scanner)
+
+# D143: 取り込んだ sendou.ink の Scanner のビルドが最新か、試合中の読み取りがデスクトップ版の中で動くか、Scanner の読みの変換と MCP の差し替え。
+on:
+  pull_request:
+    paths:
+      - 'scanner/**'
+      - 'web/**'
+      - 'desktop/**'
+      - '.github/workflows/scanner-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scanner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 同梱ファイル（worker.js・inkgraph-scanner.mjs）が scanner/src と vendor から作り直したものと同じ
+        working-directory: scanner
+        run: |
+          npm ci
+          npm run check
+      - name: Scanner の読みの変換・MCP の差し替え
+        run: node web/tools/scanner_reading_check.mjs
+      - name: Build web
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+      - name: デスクトップ版の中で試合中の読み取りが動く
+        working-directory: desktop
+        run: |
+          npm ci
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
+          xvfb-run -a npx electron --no-sandbox tools/scanner_live_check.js

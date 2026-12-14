@@ -1,5 +1,6 @@
 import * as db from './db.js';
 import { Session, listDevices } from './session.js';
+import { ScannerLive } from './scanner_live.js';
 import { renderTimeline, LEGEND } from './timeline.js';
 import { assistEstimate, assistText, ASSIST_NOTE, detected, effective, resultOf, accuracy, KINDS, RESULT_FIELDS, SP_LABEL, DEATH_TAGS, countBucket, BUCKETS, mss, pct, resultStatus, resultSourceLabel, frameStepForState, specialIntervals, specialStats, isVerificationMatch, ownMatches, MATCH_TYPE_LABEL, POWER_STATUS_LABEL, MATCH_TYPE_OPTIONS, RULE_OPTIONS, parseTrendFilter, trendFilterToQuery, filterTrendMatches, sampleTier, powerBreakdown, stageRuleRows, sortStageRows, candidateShortage, enemyWeaponRows, enemyPresenceRows, unknownIconGroups } from './analysis.js';
 import { b64bytes } from './core/img.js';
@@ -92,6 +93,7 @@ window.inkgraph = {
   db,
   VR,
   Session,
+  ScannerLive,
   analysis: AN,
   capacity: CP,
   feedback: FB,
@@ -627,6 +629,9 @@ PAGES.live = async () => {
     session = new Session($('#v', page), {
       videoSaved: r => { try { addEventRow('', '🎬', `録画を保存: ${r.filename}（${r.where === 'folder' ? 'フォルダ「' + r.folder + '」' : 'ダウンロード' + (r.why ? '・理由: ' + r.why : '')}・${fmtBytes(r.bytes)}）`, null); } catch { /* ignore */ } },
       videoStatus: r => { try { addEventRow('', r.level === 'error' ? '⚠' : '🎬', r.msg, null); } catch { /* ignore */ } },
+      // D143: 同梱 Scanner のリアルタイム読み取りの状況
+      scannerStatus: r => { try { addEventRow('', r.level === 'error' ? '⚠' : '🔎', r.msg, null); } catch { /* ignore */ } },
+      scannerAttached: r => { try { const st = r.stats || {}; addEventRow('', r.ok ? '🔎' : '⚠', r.ok ? `Scanner: この試合を読みました${r.unbacked ? '（結果画面は読めず）' : ''}・1コマ平均 ${st.avg_ms ?? '-'}ms・毎秒 ${st.reads_per_s ?? '-'} コマ` : 'Scanner: この試合に重なる読みが見つかりませんでした', null); } catch { /* ignore */ } },
       event: e => {
         if (e.type === 'special_end') return;
         if (e.type === 'result_info') { showResult(e, false); showCompare({ kills: k, deaths: d, specials: sp }, e.own, false); return; }

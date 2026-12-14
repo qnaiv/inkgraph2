@@ -103,7 +103,7 @@ export function readingOf(sm, opts = {}) {
   const aliveAt = t => { const s = nearest(st, t); if (!s) return null; const cnt = team => (s.dead[team] || []).filter(d => d === false).length; return [cnt(own), cnt(foe)]; };
 
   // 自分のデス: 自分の行がやられた状態になった時刻。行が分からない（結果画面が無い）ときは Death イベント（復活までの画面）の時刻
-  const dEv = (Array.isArray(opts.deathEvents) ? opts.deathEvents : []).filter(e => Number.isFinite(e.t) && e.t >= Math.max(sm.startsAt, b0) - 5 && e.t <= Math.min(sm.endsAt, b0 + endRel) + 10) // この試合の区間の中だけ.sort((a, b) => a.t - b.t);
+  const dEv = (Array.isArray(opts.deathEvents) ? opts.deathEvents : []).filter(e => Number.isFinite(e.t) && e.t >= Math.max(sm.startsAt, b0) - 5 && e.t <= Math.min(sm.endsAt, b0 + endRel) + 10).sort((a, b) => a.t - b.t); // この試合の区間の中だけ
   let deathTimes, deaths_source;
   if (pov && st.length) { deathTimes = deadRuns(own, pov.index).map(r => r[0]); deaths_source = 'lamp'; }
   else { deathTimes = dEv.map(e => e.t); deaths_source = dEv.length ? 'death_screen' : null; }
@@ -226,7 +226,7 @@ export function overlayRecord(rec, side) {
   for (const k of OVERLAY_KEYS) { if (rd[k] === undefined || rd[k] === null) continue; before[k] = rec[k] ?? null; out[k] = rd[k]; }
   out.reading = 'scanner';
   out.players = rd.players || null; out.special_intervals = rd.special_intervals || null; out.weapon = rd.weapon || null; out.specials_result = rd.specials_result ?? null;
-  out.diag = { ...(rec.diag || {}), scanner: rd.diag, scanner_scanned_at: side.scanned_at || null, scanner_commit: side.sendou_commit || null };
+  out.diag = { ...(rec.diag || {}), scanner: rd.diag, scanner_scanned_at: side.scanned_at || null, scanner_read_by: side.read_by || 'recording', scanner_commit: side.sendou_commit || null };
   out.inkgraph_reading = { ...before, differs: compareWithRecord(rec, rd) };
   return out;
 }

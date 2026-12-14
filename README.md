@@ -207,3 +207,8 @@ GitHub Actions（`.github/workflows/grok-notify.yml`）が、`@grok` を含む�
   - (c) Actions の Grok Notify 実行が成功することと、Grok 側で受信できることを確認する。
   - 失敗時は secrets の値（特に Authorization header の内容をそのまま登録したか）と、Actions ログの警告を確認する。
 - 検証：`bash tools/test_grok_notify.sh`
+
+## ライセンス
+
+InkGraph は GNU Affero General Public License v3.0 以降（AGPL-3.0-or-later）です（[LICENSE](LICENSE)）。
+読み取りに sendou.ink の Scanner（AGPL-3.0、Copyright (c) the sendou.ink contributors）を取り込んでいます。出どころと資料の扱いは [NOTICE.md](NOTICE.md)、仕組みは [docs/SCANNER.md](docs/SCANNER.md)。

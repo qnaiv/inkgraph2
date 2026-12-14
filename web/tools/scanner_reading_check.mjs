@@ -1,4 +1,4 @@
-// scanner_reading_check.mjs: D142 の Scanner の読み（web/src/scanner_reading.js）と、MCP サーバーの差し替えを確かめる（依存ゼロ）。
+// scanner_reading_check.mjs: D142・D143 の Scanner の読み（web/src/scanner_reading.js）と、MCP サーバーの差し替えを確かめる（依存ゼロ）。
 // 1) 対応表: Scanner のステージ 25・ブキ（メイン・サブ・スペシャル）の名前が、InkGraph の資料（REFERENCE・weapons.md）と同じ表記
 // 2) 手で作った ScannerMatch（下の FIX。sendou.ink のテープはこのリポジトリに入れない）を読みに直し、時刻・デス・キル・スペシャル・カウント・持っているチーム・ランプ・タグを確かめる
 // 3) pickMatch・overlayRecord・compareWithRecord
@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as R from '../src/scanner_reading.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -104,7 +104,12 @@ check(ov.inkgraph_reading.rule === 'ガチエリア' && ov.inkgraph_reading.diff
 console.log('--- 4) MCP サーバー ---');
 const SERVER = path.join(ROOT, 'desktop', 'mcp', 'server.mjs');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inkgraph-scanner-'));
-fs.writeFileSync(path.join(dir, 'records.json'), JSON.stringify([rec, { ...rec, id: 'm2:x' }]));
+// D143: 試合中に読んだ試合（records.json の scanner_reading）。添え書きより先に使う
+const { toRecord } = await import(pathToFileURL(path.join(ROOT, 'web', 'src', 'ai_export.js')).href);
+const live = toRecord({ id: 'm3', battle: [19.4, 319.4], created: '2026-12-14T00:00:00Z', scanner: { v: 1, read_by: 'live', at: 'L', output: 2, sendou_commit: 'c0ffee', battle_start: 19.4, match: FIX, deaths: deathEvents } });
+check(live.scanner_reading && live.scanner_reading.read_by === 'live' && live.scanner_reading.reading.rule === 'ガチヤグラ' && eq(live.scanner_reading.reading.deaths, rd.deaths), 'toRecord: 試合中の読み（m.scanner）を scanner_reading にする');
+check(toRecord({ id: 'm4', battle: [0, 300] }).scanner_reading === null, 'toRecord: 読みが無ければ null');
+fs.writeFileSync(path.join(dir, 'records.json'), JSON.stringify([rec, { ...rec, id: 'm2:x' }, { ...rec, id: 'm3', scanner_reading: live.scanner_reading }]));
 fs.mkdirSync(path.join(dir, 'scanner'));
 fs.writeFileSync(path.join(dir, 'scanner', 'm1.json'), JSON.stringify({ id: 'm1', reading: rd, scanned_at: 'T' }));
 fs.writeFileSync(path.join(dir, 'scanner', 'm2_x.json'), JSON.stringify({ id: 'other', reading: rd })); // id が合わない添え書きは使わない
@@ -123,6 +128,10 @@ check(a2.reading === 'inkgraph' && a2.rule === 'ガチエリア' && a2.holder ==
 check(lm.matches.find(m => m.id === 'm1').reading === 'scanner' && lm.matches.find(m => m.id === 'm2:x').reading === 'inkgraph', 'list_matches に読みの出どころ');
 check(g2.rule === 'ガチエリア' && !g2.reading, 'id が合わない添え書きは使わない');
 check(eq(a5.deaths.map(d => d.t), [80]) && a5.special_intervals.length === 1 && a5.lamp_deaths.ally.length === 1 && a5.lamp_deaths.enemy.length === 0, 'from〜to で絞れる');
+const o3 = await rpc({}, [{ name: 'get_analysis', arguments: { id: 'm3' } }, { name: 'get_match', arguments: { id: 'm3' } }, { name: 'get_analysis', arguments: { id: 'm3', reading: 'inkgraph' } }]);
+const l1 = txt(o3[1]), l2 = txt(o3[2]), l3 = txt(o3[3]);
+check(l1.reading === 'scanner' && l1.rule === 'ガチヤグラ' && l1.players.length === 8, '試合中の読み（添え書きなし）で差し替える');
+check(JSON.stringify(l2).indexOf('scanner_reading') < 0 && l3.reading === 'inkgraph' && l3.rule === 'ガチエリア' && JSON.stringify(l3).indexOf('scanner_reading') < 0, '生の scanner_reading は返さない（どちらの読みでも）');
 const off = await rpc({ INKGRAPH_READING: 'inkgraph' }, [{ name: 'get_analysis', arguments: { id: 'm1' } }]);
 check(txt(off[1]).reading === 'inkgraph', 'INKGRAPH_READING=inkgraph で差し替えをやめる');
 fs.rmSync(dir, { recursive: true, force: true });

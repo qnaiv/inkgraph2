@@ -14,3 +14,4 @@ out/**/frames/
 out/
 desktop/node_modules/
 desktop/release/
+scanner/node_modules/

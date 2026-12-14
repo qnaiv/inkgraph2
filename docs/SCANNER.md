@@ -1,26 +1,34 @@
-# 読み取りを sendou.ink の Scanner に載せ替える（D142）
+# 読み取りを sendou.ink の Scanner に載せ替える（D142・D143）
 
 ## ねらい
-録画からルール・ステージ・デス・キル・スペシャル・カウント・持っているチームを読む部分を、sendou.ink の Scanner に任せる。
+ルール・ステージ・デス・キル・スペシャル・カウント・持っているチームを読む部分を、sendou.ink の Scanner に任せる。
 InkGraph は「録画する・試合ごとに保存する・Claude に渡す（MCP の get_analysis など）」を続ける。
 
-## 形
+## 形（D143: Scanner のコードを取り込み、試合中にリアルタイムで読む）
 ```
-InkGraph（録画・保存） ──録画ファイル──▶ desktop/scanner/scan.mjs
-                                            │ 1) pnpm scanner:scan-vod <録画> --tape …   （PC の sendou.ink の checkout で）
-                                            │ 2) pnpm exec vite-node scripts/inkgraph/tape-to-matches.ts <tape>（scanner-bridge/）
-                                            ▼
-                                  ScannerMatch（Scanner が組み立てた試合）
-                                            │ web/src/scanner_reading.js（変換。Scanner のコードは含まない）
-                                            ▼
-                     ai-export/scanner/<試合ID>.json（読みの添え書き）
-                                            │
-MCP サーバー（get_analysis・get_match・list_matches・get_summary）が、添え書きのある試合だけ読み取りの項目を差し替える
+キャプチャ映像（getUserMedia）── InkGraph の録画（これまでどおり全体を残す）
+        │
+        ├─ InkGraph の検出（試合の区切り・保存。これまでどおり動く）
+        │
+        └─ web/src/scanner_live.js ── 0.12 秒以上あけて、Scanner が読みたい時刻のコマだけ ──▶
+                 web/public/scanner/worker.js（同梱の Scanner。Web Worker なので画面は止めない）
+                                │ 試合を保存したら、そのバトルの区間で試合を組み立てる
+                                ▼
+                 試合（IndexedDB）の scanner に生の読みを付ける
+                                │ web/src/ai_export.js → web/src/scanner_reading.js
+                                ▼
+                 records.json の scanner_reading（record と同じ形の読み）
+                                │
+MCP サーバー（get_analysis・get_match・list_matches・get_summary）が、読みのある試合の読み取り項目を差し替える
 ```
-- Scanner は **別のプログラム** として動かす。Scanner（AGPL-3.0）のコードは InkGraph に入れない。
-- `scanner-bridge/` だけは sendou.ink の中で動き、Scanner のコードを読み込むので AGPL-3.0（そのフォルダの LICENSE）。InkGraph のほかの部分はこれを読み込まない（別のプロセスとして起こし、出力の JSON を読むだけ）。
-- 添え書きは試合ごとのファイル。消せば InkGraph の読みに戻る。`INKGRAPH_READING=inkgraph` でも戻る。`get_analysis` は `reading:"inkgraph"` で元の読みを返す。
-- 人の訂正（get_corrections）は InkGraph の読みに対するものなので、差し替えない。
+- Scanner のコード: `scanner/vendor/sendou.ink/`（sendou.ink から要る分だけ写したもの。コミットとファイルの一覧は SOURCE.json）。InkGraph 側のつなぎ: `scanner/src/`。
+- ビルド: `cd scanner && npm ci && npm run build` で `web/public/scanner/worker.js`（試合中）と `scanner/dist/inkgraph-scanner.mjs`（録画の読み直し）を作る。どちらもリポジトリに入れる（アプリのビルドに Node の追加の準備が要らないように）。`npm run check` で作り直した結果と同じか確かめる（CI）。
+- 資料: `web/public/scanner/assets/`（sendou-ink/assets のアイコン・文字・ステージの見本を PNG にしたもの。`npm run assets` で作り直す）。
+- 別のソフト（sendou.ink の checkout・Node・pnpm）は要らない。インストール版はそのまま動く。
+- ライセンス: InkGraph 全体を AGPL-3.0-or-later にした（`LICENSE`・`NOTICE.md`）。
+- 設定: デスクトップ版は最初から有効。ブラウザ版は最初は無効。localStorage の `inkgraph.scanner` を `on`/`off` で切り替える。
+- 録画の読み直し: 試合中に読めなかった試合や、入れる前の試合は `desktop` で `node scanner/scan.mjs --recent 5`（`--id`・`--force`・`--dry`）。`ai-export/scanner/<試合ID>.json`（添え書き）を書く。試合中の読みがあればそちらを先に使う。
+- 元に戻す: `INKGRAPH_READING=inkgraph`、または `get_analysis` の `reading:"inkgraph"`。人の訂正（get_corrections）は InkGraph の読みに対するものなので差し替えない。
 
 ## 差し替える項目（record と同じ名前・同じ単位）
 | 項目 | Scanner のどこから |
@@ -38,27 +46,22 @@ MCP サーバー（get_analysis・get_match・list_matches・get_summary）が�
 
 時刻はすべて「バトル開始からの秒」。バトル開始は Scanner が読んだ試合時計（のこり時間）から求め、InkGraph が見た開始との差を `diag.scanner.inkgraph_battle_start_diff` に出す。
 
-## PC での準備（まだしていない。入れる前にユーザーに確認する）
-1. Node（sendou.ink が求める版）と pnpm 11（sendou.ink の `packageManager`）
-2. sendou.ink を clone して `pnpm install`
-3. ffmpeg は InkGraph のもの（config.json の ffmpeg）を PATH の先頭に足して使う
-4. 読む: リポジトリの `desktop` で `node scanner/scan.mjs --sendou <sendou.ink のフォルダ> --recent 5`
-   - `--id <試合ID>` で 1 試合、`--force` で読み直し、`--dry` で読む予定の試合を並べるだけ
-   - 録画も読みも PC の外へは送らない
+## PC の負荷（見積もり）
+- この開発環境の CPU 1 コアで、Scanner が読むコマ 1 枚に平均約 120 ミリ秒。読むのは Scanner が「今読みたい」と言ったコマだけで、試合中はおよそ毎秒 4 枚まで（0.12 秒あける）。
+- つまり CPU 1 コアの半分ほどを Worker が使う。InkGraph の検出と録画はこれまでどおり動く。重くて間に合わないときは、コマを飛ばして次の読みたい時刻に合わせる（遅れはたまらない）。
+- 実際の PC での値は、イベント欄の「🔎 Scanner」の行（1 コマの平均ミリ秒・毎秒の枚数）で分かる。
 
 ## 載せ替えで要らなくなる部分（消していない）
-- `web/src/core/` の読み取り（カウント・ヤグラ/ホコ/エリアの持ち主・デス・キル・スペシャル・結果画面・ルール/ステージ判定）と、それを調べる道具（回帰テスト・正解データ・要修正パックの検出の訂正）
+- `web/src/core/` の読み取り（カウント・ヤグラ/ホコ/エリアの持ち主・デス・キル・スペシャル・結果画面・ルール/ステージ判定）と、それを調べる道具
 - PR #211（カウントの読み・持ち主の判別）の大半
 - PR #212（コーチングスキル）がランプ・カウント・通知を自分で読むスクリプト
 - 解説動画（PR #210）は record の項目を使うので、そのまま Scanner の読みを使える（holder・lamp_deaths は同じ名前）
 
 ## 次の段階（今回は作っていない）
-- アプリの画面に Scanner の読みを出す・保存したら自動で読む
-- 試合中の InkGraph の検出を止め、録画だけにする（試合の区切りも Scanner に任せる）
+- アプリの画面に Scanner の読みを出す
+- 試合の区切りも Scanner に任せ、InkGraph の検出を止める
 
 ## 未確認
-- PC での読み取りの速さ（CPU で 1 試合に何分か）
-- InkGraph の録画（解像度・コーデック）で Scanner がちゃんと読めるか
-- ランプで「光ったまま、やられた」に見えた区間のうち、本当に使わずにやられたものはどれか（sendou.ink の見本では、結果画面のスペシャル数とランプの発動数が合わない試合がある。回数は結果画面を使う）
-- 12-14 に録画で目視確認した 101 か所との突き合わせ
-- サイド・オーダーの「オーダー〇〇 レプリカ」11 種は docs/knowledge/weapons.md に名前ごとの行が無い（Scanner の表記のまま出す）
+- Electron（Windows）の中で Worker が動くこと（このリポジトリの CI ではブラウザの Worker を動かしていない）
+- 実際の PC での速さと、試合中の読みと録画の読み直しが同じになること
+- sendou.ink の見本 2 件（実況の観戦画面、プライベートマッチの履歴）は、取り込み前と同じく一致しない。どちらも InkGraph では使わない画面

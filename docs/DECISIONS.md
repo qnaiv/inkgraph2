@@ -1240,3 +1240,13 @@
 - テスト: `web/tools/scanner_reading_check.mjs`（対応表が資料と同じ表記、手で作った試合の変換、MCP の差し替え。`SENDOU_TAPES` を付けると sendou.ink の見本でデス数を突き合わせる）。sendou.ink の見本で、結果画面のデス数とランプのデス数は、ランプで読めた 14 試合（途中から録った 1 試合を除く）のうち 12 試合で一致（2 試合は 1〜2 回ずれる）。
 - 要らなくなる部分（消していない）: InkGraph の読み取り（`web/src/core/`）、PR #211 の大半、PR #212 の読み取りスクリプト。詳しくは `docs/SCANNER.md`。
 - 未確認: PC に sendou.ink を入れて実際の録画で動かすこと（入れる前にユーザーに確認）、読み取りの速さ、録画で目視確認した 101 か所との突き合わせ、ランプでのスペシャルの終わり方の分け方。
+
+## D143 (2026-12-14) Scanner のコードを取り込み、試合中にリアルタイムで読む（InkGraph を AGPL-3.0 に）
+- 背景: ユーザーが「1でいいよ」（Scanner のコードを取り込み、アプリ単体で動き、InkGraph を AGPL-3.0 にする案）、続けて「リアルタイムにして」。D142 の「別のプログラムとして呼ぶ・コードを入れない」をやめる。
+- 取り込み: sendou.ink（コミット a5bd951）の Scanner のうち要るファイルだけを `scanner/vendor/sendou.ink/` に写した（`scanner/tools/vendor.mjs`、95 ファイル）。資料は sendou-ink/assets（コミット 700e1c3）から PNG にして `web/public/scanner/assets/`（281 ファイル、約 10 MB）。PNG を読む部分は自前（ブラウザは DecompressionStream、Node は zlib）。
+- リアルタイム: `web/src/scanner_live.js` が、キャプチャの <video> から Scanner が読みたい時刻のコマだけを Web Worker（`web/public/scanner/worker.js`）へ渡す。試合を保存したら、そのバトルの区間（開始 60 秒前〜終了 120 秒後）で試合を組み立て、試合に `scanner` として付ける（結果画面が読めるまで最大 45 秒待つ）。`ai_export.js` が `scanner_reading`（record と同じ形）を records.json に書き、MCP はそれを先に使う。録画は残す。
+- 録画の読み直し: `desktop/scanner/scan.mjs` は同梱の `scanner/dist/inkgraph-scanner.mjs` を Electron の Node で動かす（sendou.ink の checkout・pnpm は要らない）。`scanner-bridge/` は消した。
+- ライセンス: リポジトリに `LICENSE`（AGPL-3.0）と `NOTICE.md`（sendou.ink の著作権表示、資料の出どころ）を置いた。ビルドしたファイルの先頭にも書く。
+- テスト: sendou.ink の判定の見本（スコアボード・デス・キル・開始・カウント・ランプ・ミニマップなど 15 組、約 1150 件）を、同梱の資料と自前の PNG 読みで動かし、2 件以外一致（実況の観戦画面とプライベートマッチの履歴。PNG を普通に読んでも同じ結果で、InkGraph では使わない画面）。見本の画面から作った 33 秒の動画を道具で読み、試合（ルール・ステージ・スコア・8 人）とデス 1 回を組み立てられた。1 コマ約 120 ミリ秒（この環境の CPU 1 コア）。
+- 未確認: Electron（Windows）の中での Worker の動作と負荷、実際の試合での読み、試合中の読みと録画の読み直しの一致。
+
