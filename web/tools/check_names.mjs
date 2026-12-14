@@ -7,6 +7,7 @@
 //   4) web/src/core/weapons.js の WEAPONS に、160 ブキが全部あり、種類も REFERENCE と同じ
 //   5) ブキ辞書 docs/knowledge/weapons/*.md に、160 ブキが系統どおりに 1 回ずつあり、射程・塗りが決めた値になっている
 //   6) ステージ辞書 docs/knowledge/stages/*.md に、25 ステージが 1 ファイルずつあり、5 ルールの行と出典がある
+//   7) スペシャル辞書 docs/knowledge/specials/*.md に、weapons.md に出てくるスペシャルが 1 ファイルずつあり、概要・使い方・相手に使われたとき・出典がある（D139）
 //   コードにだけある名前（スプラ2 の名前など）は WARN として出す（観測済みの見本に使われている名前があるため、消すかは人が決める）。
 // 使い方: node web/tools/check_names.mjs   （失敗があると終了コード 1）
 import fs from 'node:fs';
@@ -118,6 +119,25 @@ const dictFiles = sub => fs.existsSync(dictDir(sub)) ? fs.readdirSync(dictDir(su
   const d = diff(REF_STAGES, got);
   check(files.length === 25 && !d.missing.length && !d.extra.length, 'ステージ辞書: 25 ステージが 1 ファイルずつある', `${files.length} ファイル / 足りない: ${show(d.missing)} / 余計: ${show(d.extra)}`);
   check(!bad.length, 'ステージ辞書: 各ファイルに 地形の特徴・5 ルールの考え方・よく使う場所・出典 がある', show(bad));
+}
+
+// --- 7) スペシャル辞書（D139）。スペシャルの一覧は weapons.md の 160 ブキの行から作る ---
+{
+  const firstRow = new Map(); // ブキ名 → 最初の表の行のスペシャル（後ろの表は別の中身のため）
+  for (const x of wMd.matchAll(/^\| ([^|]+?) \| ([^|]+?) \| ([^|]+?) \|/gm)) { const w = norm(x[1].trim()); if (REF_ALL.map(norm).includes(w) && !firstRow.has(w)) firstRow.set(w, x[3].replace(/\s*※\d+/, '').trim()); }
+  const wantSp = [...new Set(firstRow.values())];
+  const files = dictFiles('specials');
+  const got = []; const bad = [];
+  for (const f of files) {
+    const md = fs.readFileSync(path.join(dictDir('specials'), f), 'utf8');
+    const h = md.match(/^# (.+?)（/m);
+    got.push(h ? h[1].trim() : `(${f} の見出しなし)`);
+    const miss = ['## 概要', '## 使い方', '## 相手に使われたとき', '## プレイヤー本人の経験則'].filter(x => !md.includes(x));
+    if (miss.length || !/## 出典\n[\s\S]*?^- \[1\]/m.test(md)) bad.push(`${f}（${miss.length ? '無い見出し: ' + miss.join('・') : '出典が無い'}）`);
+  }
+  const d = diff(wantSp, got);
+  check(files.length === wantSp.length && !d.missing.length && !d.extra.length, `スペシャル辞書: weapons.md の ${wantSp.length} スペシャルが 1 ファイルずつある`, `${files.length} ファイル / 足りない: ${show(d.missing)} / 余計: ${show(d.extra)}`);
+  check(!bad.length, 'スペシャル辞書: 各ファイルに 概要・使い方・相手に使われたとき・プレイヤー本人の経験則・出典 がある', show(bad));
 }
 
 console.log(`--- ${fails ? 'FAIL' : 'OK'}: 失敗 ${fails} / 注意 ${warns} ---`);

@@ -87,6 +87,12 @@ try {
   check(sd.startsWith('# チョウザメ造船') && sd.includes('## ルールごとの考え方') && !sd.includes('ユノハナ'), '(R8) get_reference: ステージ辞書はそのステージのファイルだけ', sd.slice(0, 60));
   const sl = toolText(await s.call('tools/call', { name: 'get_reference', arguments: { topic: 'stage_dict' } }));
   check((sl.match(/^- stages\//gm) || []).length === 25, '(R9) get_reference: ステージ辞書の name なしは 25 ステージの一覧');
+  const spd = toolText(await s.call('tools/call', { name: 'get_reference', arguments: { topic: 'special_dict', name: 'グレートバリア' } }));
+  check(spd.startsWith('# グレートバリア') && spd.includes('## 相手に使われたとき') && !spd.includes('# ウルトラハンコ'), '(R10) get_reference: スペシャル辞書はそのスペシャルのファイルだけ', spd.slice(0, 60));
+  const spw = toolText(await s.call('tools/call', { name: 'get_reference', arguments: { topic: 'special_dict', name: 'フルイドV' } }));
+  check(spw.includes('フルイドV のスペシャルは ウルトラハンコ') && spw.includes('# ウルトラハンコ'), '(R11) get_reference: スペシャル辞書はブキ名でそのブキのスペシャルを返す', spw.slice(0, 80));
+  const spl = toolText(await s.call('tools/call', { name: 'get_reference', arguments: { topic: 'special_dict' } }));
+  check((spl.match(/^- specials\//gm) || []).length === 19, '(R12) get_reference: スペシャル辞書の name なしは 19 スペシャルの一覧');
 
   const unk = await s.call('resources/list');
   check(unk.error && unk.error.code === -32601, '(12) 未知のメソッドは -32601', JSON.stringify(unk.error));

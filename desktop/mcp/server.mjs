@@ -167,6 +167,22 @@ function stageDict(q) {
   return text(`ステージ辞書に「${q}」はありません。表記は topic stages の一覧に合わせてください（資料はスプラトゥーン3だけ）。`);
 }
 
+// スペシャル辞書: name にスペシャル名を渡すとそのファイル。ブキ名を渡すと、weapons.md の表でそのブキのスペシャルを引いて、そのファイル（D139）
+function specialDict(q) {
+  const files = listKnowledge('specials');
+  if (!files) return fail('スペシャル辞書（knowledge/specials/）が見つかりません');
+  if (!q) return text('スペシャル辞書（1 スペシャル 1 ファイル。name にスペシャル名かブキ名を渡すと、そのファイルだけ返す）:\n' + files.map(f => `- ${f.file}: ${firstLine(f.md)}`).join('\n'));
+  const byName = n => files.filter(f => normName(firstLine(f.md)).includes(normName(n)));
+  let hit = byName(q), via = '';
+  if (!hit.length) {
+    const row = (readKnowledge('weapons.md') || '').split(/\r?\n/).map(l => l.split('|').map(c => c.trim())).find(c => c.length > 4 && normName(c[1]) === normName(q));
+    if (row) { const sp = row[3].replace(/\s*※\d+/, ''); hit = byName(sp); via = `${row[1]} のスペシャルは ${sp}（weapons.md）。\n\n`; }
+  }
+  if (hit.length === 1) return text(via + hit[0].md);
+  if (hit.length > 1) return text(`「${q}」に当たるスペシャルが複数あります。正確な名前で引いてください:\n` + hit.map(f => `- ${firstLine(f.md)}`).join('\n'));
+  return text(`スペシャル辞書に「${q}」はありません。スペシャル名かブキ名を topic weapons の表記で渡してください（資料はスプラトゥーン3だけ）。`);
+}
+
 function pickRows(md, name) {
   const out = []; let heading = '', head = null, lastHeadShown = null;
   const lines = md.split(/\r?\n/);
@@ -253,11 +269,11 @@ const TOOLS = [
   },
   {
     name: 'get_reference',
-    description: 'スプラトゥーン3の資料（docs/knowledge の md）を返す。ステージ名・ブキ名・ステージ別の数値（ヤグラのカンモン、エリアの数など）・ブキのサブ/スペシャル・ルール仕様・流れが変わる観点は、記憶で書かずに必ずここから引く。name を渡すと、その名前を含む表の行だけ（見出しと表の頭つき）を返すのでトークンが少なくて済む。ブキの射程・塗り・役割・立ち回りは weapon_dict、ステージの地形・ルールごとの考え方・よく使う場所は stage_dict で、試合に出たブキ・ステージの分だけ name で引く。対象はスプラトゥーン3だけ。',
+    description: 'スプラトゥーン3の資料（docs/knowledge の md）を返す。ステージ名・ブキ名・ステージ別の数値（ヤグラのカンモン、エリアの数など）・ブキのサブ/スペシャル・ルール仕様・流れが変わる観点は、記憶で書かずに必ずここから引く。name を渡すと、その名前を含む表の行だけ（見出しと表の頭つき）を返すのでトークンが少なくて済む。ブキの射程・塗り・役割・立ち回りは weapon_dict、ステージの地形・ルールごとの考え方・よく使う場所は stage_dict、スペシャルの使い方・相手に使われたときの対処は special_dict で、試合に出たブキ・ステージ・スペシャルの分だけ name で引く。対象はスプラトゥーン3だけ。',
     inputSchema: {
       type: 'object',
       properties: {
-        topic: { type: 'string', enum: ['stages', 'weapons', 'weapon_dict', 'stage_dict', 'spec', 'turning_points', 'auto_rules', 'self_events', 'explain_lessons', 'index'], description: 'stages＝全ステージ×ルール、weapons＝全メインブキとサブ/スペシャル、weapon_dict＝ブキ辞書（name にブキ名か系統名。省くと系統の一覧）、stage_dict＝ステージ辞書（name にステージ名。省くと一覧）、spec＝基本仕様・ルール、turning_points＝流れが変わる観点、auto_rules＝自動判定の決まり、self_events＝自分のデス・キル・スペシャルを画面のどこで見分けるか、explain_lessons＝解説動画で間違えたこと、index＝資料の目次' },
+        topic: { type: 'string', enum: ['stages', 'weapons', 'weapon_dict', 'stage_dict', 'special_dict', 'spec', 'turning_points', 'auto_rules', 'self_events', 'explain_lessons', 'index'], description: 'stages＝全ステージ×ルール、weapons＝全メインブキとサブ/スペシャル、weapon_dict＝ブキ辞書（name にブキ名か系統名。省くと系統の一覧）、stage_dict＝ステージ辞書（name にステージ名。省くと一覧）、special_dict＝スペシャル辞書（name にスペシャル名かブキ名。省くと一覧）、spec＝基本仕様・ルール、turning_points＝流れが変わる観点、auto_rules＝自動判定の決まり、self_events＝自分のデス・キル・スペシャルを画面のどこで見分けるか、explain_lessons＝解説動画で間違えたこと、index＝資料の目次' },
         name: { type: 'string', description: 'ステージ名・ブキ名など。含む行だけを返す（例: チョウザメ造船、スプラシューター）。stage_dict ではそのステージのファイル全体' }
       },
       required: ['topic'], additionalProperties: false
@@ -416,8 +432,9 @@ async function callTool(name, args = {}) {
       const q0 = typeof args.name === 'string' ? args.name.trim() : '';
       if (args.topic === 'weapon_dict') return weaponDict(q0);
       if (args.topic === 'stage_dict') return stageDict(q0);
+      if (args.topic === 'special_dict') return specialDict(q0);
       const file = REF_FILES[args.topic];
-      if (!file) return fail(`topic は ${[...Object.keys(REF_FILES), 'weapon_dict', 'stage_dict'].join(' / ')} のどれかです`);
+      if (!file) return fail(`topic は ${[...Object.keys(REF_FILES), 'weapon_dict', 'stage_dict', 'special_dict'].join(' / ')} のどれかです`);
       const md = readKnowledge(file);
       if (md == null) return fail(`資料 ${file} が見つかりません（knowledge フォルダがありません）`);
       const q = typeof args.name === 'string' ? args.name.trim() : '';
