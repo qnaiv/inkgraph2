@@ -251,10 +251,11 @@ export async function withSheets(r, pkg, opt = {}) {
 export const SCRIPT_GUIDE = [
   'いちばん大事: 台本は映像を見てから書く。素材の facts・assess・self は録画を見ずに数字から作った下書きで、やられの見落とし・人数のずれがある。場面ごとに scenes[].sheet のコマの一覧（4×3、時刻は sheet.times）を必ず見て、誰が落ちたか・自分が生きていたか・どこで何をしていたか・ヤグラやエリアがどうなっていたかを確かめる。細かいところは get_frames で見る。',
   '映像で確かめたことは、場面ごとに seen（{ t: 秒, text: 短い文 } を 1〜6 個。例 { t: 92, text: "自分がヤグラ横で敵を1人倒す" }）に書く。映像と facts が食い違うときは、映像ではっきり見えたこと（決め手）だけを正として narration・take を書き、食い違いを seen に「下書きでは〜だが、映像では〜」と残す。見えた気がするだけなら、どちらも言わない（D122）。映像で見ても流れが動いていない場面は skip: true にしてよい（残りが 1 つ以上）。',
-  '台本（script）の形: { "intro": [{ "text": "文", "at": 秒 }]（1〜2文）, "scenes": [{ "id": "s1", "seen": [{ "t": 秒, "text": "見たこと" }], "checks": [{ "t": 秒, "kind": "self_death | self_kill | self_special", "record": true/false, "saw": "見たものと場所", "cue": "決め手", "verdict": "一致 | 映像で訂正 | 記録のみ | 不明" }], "narration": [{ "text": "文", "at": 秒 か [始め, 終わり] }]（1〜3文。何が起きたか）, "take": ["文"]（1〜3文。見立て）, "focus": 秒（take・telop で話す出来事の時刻）, "telop": "20字以内。こうすべきという指摘", "skip": false }], "summary": { "points": ["20字以内"]（1〜3個。こうすべきという指摘）, "narration": ["文"]（1〜2文） }, "novelty": { "repeats": [], "new": "", "new_from": "", "improved": "" }, "macro": { "decided_by": "文。試合の勝敗を大きく分けたこと", "evidence": ["時刻つきの文"]（1〜4個）, "point": "20字以内。前提・立ち回りとしてこうすべき", "none_reason": "大きな前提の問題が無いときだけ、その理由", "tier": 段の番号, "skipped": ["上の段ごとに、できていた・当てはまらない理由"] }, "weapon": { "name": "自分のブキ名（資料の表記）", "from": "映像のどこで確かめたか" } }。指摘（telop・take）のある場面には "followup": { "t": 秒, "to": 秒, "saw": "その後の動き", "did": "していない | 一部した | した" } も書く（D130）',
+  '台本（script）の形: { "intro": [{ "text": "文", "at": 秒 }]（1〜2文）, "scenes": [{ "id": "s1", "seen": [{ "t": 秒, "text": "見たこと" }], "checks": [{ "t": 秒, "kind": "self_death | self_kill | self_special", "record": true/false, "saw": "見たものと場所", "cue": "決め手", "verdict": "一致 | 映像で訂正 | 記録のみ | 不明" }], "narration": [{ "text": "文", "at": 秒 か [始め, 終わり] }]（1〜3文。何が起きたか）, "take": ["文"]（1〜3文。見立て）, "focus": 秒（take・telop で話す出来事の時刻）, "telop": "20字以内。こうすべきという指摘", "skip": false }], "summary": { "points": ["20字以内"]（1〜3個。こうすべきという指摘）, "narration": ["文"]（1〜2文） }, "novelty": { "repeats": [], "new": "", "new_from": "", "improved": "" }, "macro": { "decided_by": "文。試合の勝敗を大きく分けたこと", "evidence": ["時刻つきの文"]（1〜4個）, "point": "20字以内。前提・立ち回りとしてこうすべき", "none_reason": "大きな前提の問題が無いときだけ、その理由", "tier": 段の番号, "skipped": ["上の段ごとに、できていた・当てはまらない理由"] }, "weapon": { "name": "自分のブキ名（資料の表記）", "from": "映像のどこで確かめたか" } }。指摘（telop・take）のある場面には "followup": { "t": 秒, "to": 秒, "saw": "その後の動き", "did": "していない | 一部した | した", "doable": "できた | できなかった", "doable_saw": "その瞬間に取れる状況だったかを見たこと", "near": "後衛のときだけ。キミに近づいていた敵" } も書く（D130・D138）',
   'いちばん先に試合全体を見る（D130）: 場面ごとの細かい操作（ミクロ）より、試合の勝敗を大きく分けた前提や立ち回り（マクロ）を優先して指摘する。手順: (1) 素材の flow・match と、試合全体のコマ（get_frames で 15〜20 秒おきに zoom:count。カウント・人数・残り時間）を見て、どの時間帯にカウント差がついたか・リードが入れ替わったかを決める。(2) その時間帯に何が起きていたかを見る（人数不利のまま取りに行って落ち続けた、有利を目標に変えなかった、打開の人数がそろわなかった、確保したあと抑えずすぐ取り返された、リード中に無理に前へ出た、スペシャルを合わせなかった など。knowledge.views と turning-points.md の観点、ステージ辞書のこのルールの行に照らす）。(3) macro に、勝敗を分けたこと（decided_by）、その根拠を時刻つきで（evidence）、前提としてこうすべき（point）を書く。point は summary.points の先頭に入り、intro と summary.narration もこの話から入る。(4) 大きな前提の問題が見当たらない（勝敗が終盤の一瞬で決まった、など）ときだけ、point を空にして none_reason に理由を書き、場面ごとのミクロな指摘にする。終盤の 1 場面の操作だけを見て「こうすべき」と言う前に、そもそもそこまで追い込まれた理由を探す。',
   '指摘は優先の段の順に決める（D131）: knowledge.priority（advice-priority.md）の段 1 から順に、その試合でできていたかを映像で確かめ、できていなかった段のうち一番上のものを macro.point にする。macro.tier にその段の番号、macro.skipped に上の段ごとに「できていた・当てはまらない」理由を 1 つずつ書く（段 3 なら 2 個）。どの段にも問題が無いときは none_reason と、全部の段の skipped。',
   '自分のブキの役割に合わせる（D131）: 自分のブキを映像で確かめ、get_reference の weapon_dict で射程・塗り・役割を引いて weapon に書く。指摘はその役割に合うものだけ。塗りが「弱」のブキ（ブラスターなど）に「塗りに回ろう」「塗り合いをしよう」は的外れ（塗り合えば負ける）なので、倒して人数有利を作る・塗れる味方が塗る間に抑える、のような役割に合う指摘にする。後衛・長射程に「前に詰めよう」も同じ。辞書の値が「未確定」なら、その値に頼る指摘はしない。',
+  '指摘する行動が、その瞬間に取れたかを確かめる（D138）: 「乗れば延長」「乗り手を真っ先に」のように正しくても、その瞬間に乗ったら（狙いに行ったら）すぐやられる状況なら、言っても解決にならない浅い指摘になる。followup に doable（できた／できなかった）と doable_saw（その時刻のキミの周りの敵の数と位置・人数をコマで見たこと）を書く。できなかったなら、その指摘は書かずに、そうなった前の原因（逆転されたあと打開で中央を取り切れず、中央を取られたまま再開した、など）を試合の前のほうでさかのぼって探し、macro か前の場面の指摘にする。正解が一つに決まらないときは「こういう手もあった」と選択肢を 2 つまで並べ、断定しない。自分のブキが後衛（役割に後衛、または射程が超長）なら followup.near に、そのときキミに近づいていた敵（ブキ・スペシャル・位置、いなければ「いない」）を書く。手前に敵が来ているのに目標の敵（ヤグラの乗り手・ホコ持ち）を狙わせる指摘は、手前を先に処理する指摘にするか、それでも目標を狙うべき理由を near_first に書く（K19）。ヤグラは乗り手を倒してもすぐ乗り直されれば進むので、乗り手を倒すことだけを延命の答えにしない（Y08）。',
   '指摘する前に、その後の動きを確かめる（D130）: telop・take で「〜しよう」「〜すべき」と言う行動を、キミがすでにしていたら指摘にならない。指摘を書く場面では、きっかけのあと（少なくとも 5 秒、場面の終わりまで）をコマで見て、followup に その間（t〜to）・見た動き（saw）・did（していない／一部した／した）を書く。did が「した」なら、その指摘は書かない（間に合わなかった理由、たとえば人数・時間・距離が足りなかったことを、前提の問題として macro か別の指摘にする）。「一部した」なら「もっと早く」「もう1人と合わせて」のように、足りなかったところだけを言う。「していない」のときだけ、そのまま指摘してよい。指摘しても結果は変わらなかったと見えるとき（残り時間・人数でもう間に合わない）は、その場面の操作より前提を指摘する。',
   'セリフと映像を合わせる（D137）: intro・narration の文は 1 つずつ { text, at }。at はその文で話す出来事が映る秒（バトル開始から）で、1 つか [始め, 終わり]（25 秒まで）。at の秒は seen か checks の t に書いた、映像で確かめた時刻にする。映す範囲は素材の clip ではなく at から決まる（最初の出来事の 3 秒前〜最後の出来事の 2 秒後。離れた文は間を切ってつなぐ）ので、場面の範囲の外の出来事を話したいときは get_frames でその秒を見て seen に足し、その秒を at にする。「やられたけど、そのあと倒した」のような文は [やられた秒, 倒した秒] にして、両方の確かめを checks に書く（倒した・やられた・持っている等は、at の範囲の前後 3 秒（持っている側は 10 秒）に確かめが要る）。take・telop で話す出来事の秒を focus に書く（スローはそこを中心にする）。動画ができたら video.verify の一覧（文ごとに、話す出来事の瞬間のコマ）を必ず見て、文の内容がそのコマに映っているかを確かめる。合わない文があれば、台本を直して作り直し、合うまでユーザーに渡さない。',
   '書く前に knowledge.lessons（これまでの間違い）を読む。どれも「見えた気がすること」を決め手を確かめずに言い切ったか、記録と映像を照らし合わせなかったのが原因。',
@@ -409,6 +410,7 @@ export function normalizeScript(script, pkg, { draft = false } = {}) {
     const adv = [...(macro && macro.point ? [macro.point] : []), ...strList(sm.points, 3, 20), ...scenes.flatMap(x => [x.telop, ...x.take])].filter(t => PAINT_ADVICE.test(String(t)));
     if (adv.length) throw new Error(`${weapon.name}は塗りが「弱」（ブキ辞書）なので、「${adv[0]}」のような塗りに回る指摘は的外れです。倒して人数有利を作る・塗れる味方が塗る間に抑える、のように役割（${weapon.role}）に合う指摘にしてください（D131）`);
   }
+  if (!draft) checkBackline(weapon, scenes, macro);
   const novelty = draft ? null : normNovelty(script.novelty, macro, (pkg.knowledge && pkg.knowledge.history) || []);
   if (novelty && weapon && weapon.paint === '弱' && PAINT_ADVICE.test(novelty.new)) throw new Error(`${weapon.name}は塗りが「弱」（ブキ辞書）なので、新しい気づき「${novelty.new}」のような塗りに回る指摘は的外れです（D131）`);
   let points = strList(sm.points, 3, 20);
@@ -432,7 +434,26 @@ function normFollowup(f, id, take, telop) {
   if (!saw) throw new Error(`場面 ${id} の followup に、その間のキミの動き（saw）を書いてください（D130）`);
   if (!FOLLOWUP_DID.includes(did)) throw new Error(`場面 ${id} の followup の did は ${FOLLOWUP_DID.join(' / ')} のどれかです（D130）`);
   if (did === 'した') throw new Error(`場面 ${id}: 指摘「${telop || take[0]}」の行動は、そのあとキミがすでにしています（followup）。この指摘は書かずに、それでも届かなかった理由（人数・時間・距離など）を macro か別の指摘にしてください（D130）`);
-  return { t, to, saw, did };
+  // D138: その行動が、その瞬間に取れる状況だったか
+  const doable = f.doable, doable_saw = clampStr(f.doable_saw, 160), near = clampStr(f.near, 120);
+  if (!FOLLOWUP_DOABLE.includes(doable)) throw new Error(`場面 ${id} の followup に doable（${FOLLOWUP_DOABLE.join(' / ')}）を書いてください。指摘「${telop || take[0]}」の行動が、その瞬間に取れる状況だったか（キミの周りの敵の数と位置・人数）をコマで見て決めます（D138）`);
+  if (!doable_saw) throw new Error(`場面 ${id} の followup.doable_saw に、取れる状況だったかを決めた映像（時刻・キミの周りの敵の数と位置・人数）を書いてください（D138）`);
+  if (doable === 'できなかった') throw new Error(`場面 ${id}: 指摘「${telop || take[0]}」の行動は、その瞬間には取れる状況ではありませんでした（followup.doable）。言っても解決にならない浅い指摘になります。そうなってしまった前の原因（逆転のあと打開で中央を取り切れなかった、など）を試合の前のほうで探し、macro か前の場面の指摘にしてください（D138）`);
+  const near_first = clampStr(f.near_first, 120);
+  return { t, to, saw, did, doable, doable_saw, ...(near ? { near } : {}), ...(near_first ? { near_first } : {}) };
+}
+export const FOLLOWUP_DOABLE = ['できた', 'できなかった'];
+// D138: 後衛は手前の敵から処理して自衛が先（K19）。目標の敵を狙う指摘の前に、キミに近づいていた敵を見る
+const BACKLINE = w => /後衛/.test(w.role || '') || /超長/.test(w.range || '');
+const OBJ_TARGET = /乗り手|乗ってる(人|敵)|乗っている(人|敵)|ホコ持ち|ホコを持(つ|って)(人|敵)|(ヤグラ|ホコ)の(人|敵)/;
+function checkBackline(weapon, scenes, macro) {
+  if (!weapon || !BACKLINE(weapon)) return;
+  for (const sc of scenes) {
+    if (!sc.followup) continue;
+    if (!sc.followup.near) throw new Error(`${weapon.name}は後衛（ブキ辞書: ${weapon.role}・射程${weapon.range}）なので、場面 ${sc.id} の followup.near に、そのときキミに近づいていた敵（ブキ・スペシャル・位置。いなければ「いない」）を書いてください。後衛は手前の敵から処理して自衛するのが先です（K19、D138）`);
+    const adv = [sc.telop, ...sc.take, ...(macro && macro.point ? [macro.point] : [])].find(t => OBJ_TARGET.test(String(t)));
+    if (adv && !/^(いない|いなかった|なし|無し)/.test(sc.followup.near) && !sc.followup.near_first) throw new Error(`場面 ${sc.id}: 後衛のキミに「${adv}」と目標の敵を狙わせる指摘ですが、手前に「${sc.followup.near}」が来ていました。放置するとキミがやられて後ろが空きます（K16・K19）。手前の敵を先に処理する指摘にするか、それでも目標を狙うべき理由を followup.near_first に書いてください（D138）`);
+  }
 }
 // D130: 試合の勝敗を大きく分けた前提（マクロ）を先に決める
 function normMacro(m) {
