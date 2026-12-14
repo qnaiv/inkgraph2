@@ -10,6 +10,8 @@ on:
       - 'web/tools/check_names.mjs'
       - 'desktop/mcp/server.mjs'
       - 'desktop/mcp/server_check.mjs'
+      - 'web/src/scanner_reading.js'
+      - 'web/tools/scanner_reading_check.mjs'
       - '.github/workflows/names-check.yml'
   push:
     branches:
@@ -22,6 +24,8 @@ on:
       - 'web/tools/check_names.mjs'
       - 'desktop/mcp/server.mjs'
       - 'desktop/mcp/server_check.mjs'
+      - 'web/src/scanner_reading.js'
+      - 'web/tools/scanner_reading_check.mjs'
       - '.github/workflows/names-check.yml'
   workflow_dispatch:
 
@@ -41,3 +45,5 @@ jobs:
         run: node web/tools/check_names.mjs
       - name: MCP サーバー（get_reference を含む）
         run: node desktop/mcp/server_check.mjs
+      - name: Scanner の読み（D142、対応表・変換・MCP の差し替え）
+        run: node web/tools/scanner_reading_check.mjs

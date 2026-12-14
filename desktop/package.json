@@ -42,6 +42,18 @@
         "to": "mcp/ai_summary.js"
       },
       {
+        "from": "../web/src/scanner_reading.js",
+        "to": "mcp/scanner_reading.js"
+      },
+      {
+        "from": "scanner",
+        "to": "scanner"
+      },
+      {
+        "from": "../scanner-bridge",
+        "to": "scanner-bridge"
+      },
+      {
         "from": "../docs/knowledge",
         "to": "mcp/knowledge",
         "filter": ["**/*.md"]

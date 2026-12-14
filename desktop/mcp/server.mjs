@@ -49,7 +49,37 @@ function loadTruth(id) {
   const file = path.join(exportDir(), 'truth', row.file);
   try { return { file, t: JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch (e) { throw new Error(`${row.file} を読めませんでした: ${e.message}`); }
 }
-const loadRecords = () => { const r = readJson('records.json'); if (!Array.isArray(r)) throw new Error('records.json の形が違います（配列ではありません）'); return r; };
+const loadRawRecords = () => { const r = readJson('records.json'); if (!Array.isArray(r)) throw new Error('records.json の形が違います（配列ではありません）'); return r; };
+// ---- D142: sendou.ink の Scanner の読み ----
+// desktop/scanner/scan.mjs が ai-export/scanner/<試合ID>.json（読みの添え書き）を書いた試合は、読み取りに当たる項目を Scanner の読みに差し替える。
+// INKGRAPH_READING=inkgraph で差し替えをやめる（get_analysis は reading:"inkgraph" でも元の読みを返す）。
+let scannerMod = null, scannerPromise = null;
+function loadScannerReading() { // 同時に来た呼び出しも、読み込みが終わるのを待つ
+  if (!scannerPromise) {
+    scannerPromise = (async () => {
+      for (const p of [path.join(HERE, 'scanner_reading.js'), path.join(HERE, '..', '..', 'web', 'src', 'scanner_reading.js')]) {
+        if (fs.existsSync(p)) { try { scannerMod = await import(pathToFileURL(p).href); } catch (e) { log('scanner_reading.js を読めません:', e.message); } break; }
+      }
+      return scannerMod;
+    })();
+  }
+  return scannerPromise;
+}
+const SIDE_FILE_RE = /^[0-9A-Za-z_]{1,120}\.json$/;
+const safeId = id => String(id).replace(/[^0-9A-Za-z]/g, '_'); // fix_pack.js と同じ
+function loadSidecar(id) {
+  const name = `${safeId(id)}.json`; if (!SIDE_FILE_RE.test(name)) return null;
+  const file = path.join(exportDir(), 'scanner', name);
+  if (!fs.existsSync(file)) return null;
+  try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && j.id === id && j.reading ? j : null; } catch { return null; }
+}
+const scannerOff = () => process.env.INKGRAPH_READING === 'inkgraph';
+/** records.json の試合。Scanner の読みがある試合は差し替える（raw=true なら InkGraph の読みのまま） */
+function loadRecords(raw = false) {
+  const recs = loadRawRecords();
+  if (raw || scannerOff() || !scannerMod) return recs;
+  return recs.map(r => { const side = r && r.id ? loadSidecar(r.id) : null; return side ? scannerMod.overlayRecord(r, side) : r; });
+}
 
 const ms = r => { const t = Date.parse(r.created || ''); return Number.isFinite(t) ? t : 0; };
 const text = s => ({ content: [{ type: 'text', text: s }] });
@@ -91,8 +121,8 @@ async function grabFrame(file, pos, width) {
   return last;
 }
 const num = v => (v === null || v === undefined || v === '' ? NaN : Number(v));
-function needRecord(id) {
-  const r = loadRecords().find(x => x.id === id);
+function needRecord(id, raw = false) {
+  const r = loadRecords(raw).find(x => x.id === id);
   if (!r) throw new NoData(`id ${id} の試合が見つかりません。list_matches で確認してください`);
   return r;
 }
@@ -228,8 +258,8 @@ const TOOLS = [
   },
   {
     name: 'get_analysis',
-    description: '試合の検出の根拠を返す: ルール/マッチタイプをどう決めたか（ソフトの読み・出どころ・YOLO との食い違い mode_guess/yolo_disagree）、タイマーの位置 hud_layout（トリカラは tricolor）、「のこり」が読めた割合 count_evidence、カウントの推移、デス/キル（from〜to の秒で絞れる）。ルールの誤判定やカウントの読み違いを調べるときに使う。',
-    inputSchema: { type: 'object', properties: { id: { type: 'string' }, from: { type: 'number', description: 'バトル開始からの秒（始め）' }, to: { type: 'number', description: 'バトル開始からの秒（終わり）' } }, required: ['id'], additionalProperties: false }
+    description: '試合の検出の根拠を返す: ルール/マッチタイプをどう決めたか（ソフトの読み・出どころ・YOLO との食い違い mode_guess/yolo_disagree）、タイマーの位置 hud_layout（トリカラは tricolor）、「のこり」が読めた割合 count_evidence、カウントの推移、デス/キル（from〜to の秒で絞れる）。ルールの誤判定やカウントの読み違いを調べるときに使う。sendou.ink の Scanner で読んだ試合（reading:"scanner"、D142）は、ヤグラ・ホコ・エリアを持っているチームの区間 holder、味方・相手がやられた時刻 lamp_deaths、スペシャルを溜めていた区間、8 人のブキ・K/D、デスごとの倒した相手も返す。',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, from: { type: 'number', description: 'バトル開始からの秒（始め）' }, to: { type: 'number', description: 'バトル開始からの秒（終わり）' }, reading: { type: 'string', enum: ['scanner', 'inkgraph'], description: 'どちらの読みを返すか。省くと、Scanner で読んだ試合は Scanner の読み（D142）' } }, required: ['id'], additionalProperties: false }
   },
   {
     name: 'get_corrections',
@@ -262,6 +292,7 @@ const TOOLS = [
 
 async function callTool(name, args = {}) {
   try {
+    await loadScannerReading();
     if (name === 'get_summary') {
       const aggregate = await loadAggregate();
       const out = aggregate(loadRecords(), { window: args.window || null, rule: args.rule || null, stage: args.stage || null });
@@ -271,7 +302,7 @@ async function callTool(name, args = {}) {
       const lim = Math.max(1, Math.min(50, Number.isFinite(+args.limit) && args.limit ? Math.floor(+args.limit) : 10));
       const rows = loadRecords().filter(r => (!args.rule || r.rule === args.rule) && (!args.stage || r.stage === args.stage) && (!args.result || r.result === args.result))
         .sort((a, b) => ms(b) - ms(a)).slice(0, lim)
-        .map(r => ({ id: r.id, created: r.created, rule: r.rule, stage: r.stage, result: r.result, battle_sec: r.battle_sec, ka: r.ka, deaths: Array.isArray(r.deaths) ? r.deaths.length : null, first_death: r.first_death, fix: r.fix }));
+        .map(r => ({ id: r.id, created: r.created, rule: r.rule, stage: r.stage, result: r.result, battle_sec: r.battle_sec, ka: r.ka, deaths: Array.isArray(r.deaths) ? r.deaths.length : null, first_death: r.first_death, fix: r.fix, reading: r.reading || 'inkgraph' }));
       return text(pretty({ count: rows.length, matches: rows }));
     }
     if (name === 'get_match') {
@@ -307,13 +338,23 @@ async function callTool(name, args = {}) {
       return { content };
     }
     if (name === 'get_analysis') {
-      const r = needRecord(args.id), from = Number.isFinite(num(args.from)) ? num(args.from) : -Infinity, to = Number.isFinite(num(args.to)) ? num(args.to) : Infinity;
+      const r = needRecord(args.id, args.reading === 'inkgraph'), from = Number.isFinite(num(args.from)) ? num(args.from) : -Infinity, to = Number.isFinite(num(args.to)) ? num(args.to) : Infinity;
       if (!r.diag) return fail('この試合の書き出しには検出の根拠がありません（古い書き出しです）。InkGraph を起動すると更新されます。');
       const deaths = Array.isArray(r.death_ctx) && r.death_ctx.length ? r.death_ctx.filter(d => inRange(d.t, from, to)) : (r.deaths || []).filter(t => inRange(t, from, to)).map(t => ({ t }));
-      return text(pretty({ id: r.id, created: r.created, rule: r.rule, match_type: r.match_type, stage: r.stage, battle_sec: r.battle_sec, diag: r.diag, count_series_columns: ['バトル開始からの秒', '自チームのカウント', '相手のカウント'], count_series: (r.count_series || []).filter(x => inRange(x[0], from, to)), deaths, kills: (r.kills || []).filter(t => inRange(t, from, to)), tags: r.tags }));
+      const out = { id: r.id, created: r.created, reading: r.reading || 'inkgraph', rule: r.rule, match_type: r.match_type, stage: r.stage, battle_sec: r.battle_sec, diag: r.diag, count_series_columns: ['バトル開始からの秒', '自チームのカウント', '相手のカウント', '1 なら推定（画面のカウントが読めなかった区間を前後の値でつないだ。到着・突破の時刻の根拠にしない）'], count_series: (r.count_series || []).filter(x => inRange(x[0], from, to)), deaths, kills: (r.kills || []).filter(t => inRange(t, from, to)), tags: r.tags };
+      if (r.holder !== undefined) { out.holder = Array.isArray(r.holder) ? r.holder.filter(x => x[1] >= from && x[0] <= to) : null; out.holder_columns = ['開始秒', '終了秒', 'own=自チーム / enemy=相手 / none=誰も持っていない（ヤグラは乗っている、エリアは取っている）']; }
+      if (r.lamp_deaths !== undefined) out.lamp_deaths = r.lamp_deaths ? { ally: r.lamp_deaths.ally.filter(x => inRange(x[0], from, to)), enemy: r.lamp_deaths.enemy.filter(x => inRange(x[0], from, to)) } : null;
+      if (r.reading === 'scanner') {
+        out.lamp_deaths_columns = ['バトル開始からの秒', '結果画面の並びの位置（0 から）', '名前'];
+        out.special_intervals = (r.special_intervals || []).filter(x => x.end >= from && x.ready <= to);
+        out.players = r.players; out.weapon = r.weapon;
+        out.inkgraph_differs = r.inkgraph_reading ? r.inkgraph_reading.differs : null;
+        out.note = 'reading:"scanner" は sendou.ink の Scanner の読み。deaths[].killed_by は「復活まで」の画面に出た倒した相手。InkGraph の元の読みは reading:"inkgraph" で見られる';
+      }
+      return text(pretty(out));
     }
     if (name === 'get_corrections') {
-      const recs = loadRecords();
+      const recs = loadRecords(true); // 人の訂正は InkGraph の読みに対するもの
       const row = r => ({ id: r.id, created: r.created, fix: r.fix, rule: r.rule, match_type: r.match_type, stage: r.stage, corrections: r.corrections || null, diag: r.diag ? { hud_layout: r.diag.hud_layout, rule_source: r.diag.rule_source, yolo_disagree: r.diag.yolo_disagree, count_evidence: r.diag.count_evidence } : null });
       if (args.id) { const r = recs.find(x => x.id === args.id); return r ? text(pretty(row(r))) : fail(`id ${args.id} の試合が見つかりません。list_matches で確認してください`); }
       const lim = Math.max(1, Math.min(50, Number.isFinite(+args.limit) && args.limit ? Math.floor(+args.limit) : 20));

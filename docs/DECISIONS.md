@@ -1231,3 +1231,12 @@
 - 未確認（Windows 実機）：アプリが実際に `truth/` を書くこと（`export:write` の経路。デスクトップ版の起動テストはこの環境で動かしていない）、修正済みの試合が多いときの書き出しの時間（cues 込みで毎回すべて書き直す）、Claude Desktop から `list_truth`・`get_truth` が見えること、実データでの `--from-export`。
 - 注意：書き出しは、アプリを新しい版にして起動した後（または試合を保存・修正した後）に作られる。それより前に「修正済み」にした試合も、次の書き出しで入る。
 
+
+## D142 (2026-12-14) 読み取りを sendou.ink の Scanner に載せ替える（第 1 段: 保存済みの録画を読み、MCP で差し替える）
+- 背景: ユーザーが数試合試して「超正確…読み取り部分は、もうスキャナーに載せ替えていいや」。Scanner は sendou-ink/sendou.ink（AGPL-3.0）。ライブはクリップだけ・データはブラウザの中で、VoD は CLI（`pnpm scanner:scan-vod`）で読める。
+- 決め方: InkGraph は録画・保存・Claude への橋渡しを続け、読み取りは Scanner を **別のプログラム** として呼ぶ。Scanner のコードは InkGraph に入れない。sendou.ink の中で動く橋渡し `scanner-bridge/tape-to-matches.ts` だけ AGPL-3.0（フォルダに LICENSE）。
+- 追加: `web/src/scanner_reading.js`（ScannerMatch → record と同じ形の読み。対応表と変換だけの純粋なモジュール）、`desktop/scanner/run.mjs`（Scanner と橋渡しを起こす）、`desktop/scanner/scan.mjs`（保存済みの試合を読み `ai-export/scanner/<id>.json` を書く）、MCP サーバーの差し替え（`reading:"scanner"`、`get_analysis` は `reading:"inkgraph"` で元の読み。`INKGRAPH_READING=inkgraph` で止める）、`desktop/package.json` の同梱、`docs/SCANNER.md`。
+- 項目: holder・lamp_deaths は PR #211 と同じ名前（lamp_deaths の位置は結果画面の並びで、名前が付く）。新しく death_ctx[].killed_by（倒した相手のブキ・名前）、players（8 人）、special_intervals。スペシャルの回数は結果画面の数。
+- テスト: `web/tools/scanner_reading_check.mjs`（対応表が資料と同じ表記、手で作った試合の変換、MCP の差し替え。`SENDOU_TAPES` を付けると sendou.ink の見本でデス数を突き合わせる）。sendou.ink の見本で、結果画面のデス数とランプのデス数は、ランプで読めた 14 試合（途中から録った 1 試合を除く）のうち 12 試合で一致（2 試合は 1〜2 回ずれる）。
+- 要らなくなる部分（消していない）: InkGraph の読み取り（`web/src/core/`）、PR #211 の大半、PR #212 の読み取りスクリプト。詳しくは `docs/SCANNER.md`。
+- 未確認: PC に sendou.ink を入れて実際の録画で動かすこと（入れる前にユーザーに確認）、読み取りの速さ、録画で目視確認した 101 か所との突き合わせ、ランプでのスペシャルの終わり方の分け方。
