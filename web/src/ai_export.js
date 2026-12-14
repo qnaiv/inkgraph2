@@ -3,6 +3,7 @@ import { effective, resultOf, matchOwner, specialStats, finalCount } from './ana
 import { fixState, diffOf, safeId } from './fix_pack.js';
 import { aggregate } from './ai_summary.js';
 import { matchTags } from './match_tags.js';
+import { readingOf } from './scanner_reading.js';
 
 const r1 = v => Math.round(v * 10) / 10;
 const norm = s => (typeof s === 'string' ? (/WIN/i.test(s) ? 'WIN' : /LOSE/i.test(s) ? 'LOSE' : null) : null);
@@ -29,6 +30,15 @@ function countSeries(m, b0) {
   return out;
 }
 
+/** D143: 試合中に Scanner が読んだ結果（m.scanner、session.js が付ける）→ record と同じ形の読み。MCP の get_analysis がこれで差し替える。生の読みは IndexedDB にだけ残す */
+export function scannerReadingOf(m, battle_sec) {
+  const sc = m.scanner; if (!sc || !sc.match) return null;
+  try {
+    const reading = readingOf(sc.match, { battle_start_pos: Number.isFinite(sc.battle_start) ? sc.battle_start : (m.battle ? m.battle[0] : undefined), battle_sec, deathEvents: sc.deaths || [] });
+    return reading ? { reading, read_by: sc.read_by || 'live', at: sc.at || null, output: sc.output ?? null, sendou_commit: sc.sendou_commit || null, unbacked: !!sc.unbacked } : null;
+  } catch (e) { return { error: String(e && e.message || e) }; }
+}
+
 /** 試合 1 件 → record（ai_summary.js の先頭に形を書いてある） */
 export function toRecord(m) {
   const r = resultOf(m), eff = effective(m), b0 = m.battle ? m.battle[0] : 0;
@@ -49,10 +59,14 @@ export function toRecord(m) {
     ka: typeof r.ka === 'number' ? r.ka : null, deaths_result: typeof r.deaths === 'number' ? r.deaths : null,
     deaths, death_ctx, kills,
     special: { ready: sp.readyCount, lost: sp.lost, activated: sp.activated },
+    // D146: Scanner の読みと突き合わせるための、InkGraph のスペシャルの区間と、結果画面の発動回数
+    special_marks: (m.special || []).map(e => ({ ready: rel(e.ready), end: rel(e.end), outcome: e.outcome })),
+    specials_result: typeof r.specials === 'number' ? r.specials : null,
     first_death: deaths.length ? deaths[0] : null,
     tags,
     video: m.recording && m.recording.path ? { path: m.recording.path, file: m.recording.file || null, t0: Number.isFinite(m.recording.t0) ? m.recording.t0 : null, battle_start_pos: Number.isFinite(m.recording.t0) ? r1(b0 - m.recording.t0) : null, bytes: m.recording.bytes || null } : null,
-    diag: diagOf(m), count_series: countSeries(m, b0), corrections: correctionsOf(m, b0)
+    diag: diagOf(m), count_series: countSeries(m, b0), corrections: correctionsOf(m, b0),
+    scanner_reading: scannerReadingOf(m, battle_sec)
   };
 }
 

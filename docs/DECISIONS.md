@@ -1231,3 +1231,41 @@
 - 未確認（Windows 実機）：アプリが実際に `truth/` を書くこと（`export:write` の経路。デスクトップ版の起動テストはこの環境で動かしていない）、修正済みの試合が多いときの書き出しの時間（cues 込みで毎回すべて書き直す）、Claude Desktop から `list_truth`・`get_truth` が見えること、実データでの `--from-export`。
 - 注意：書き出しは、アプリを新しい版にして起動した後（または試合を保存・修正した後）に作られる。それより前に「修正済み」にした試合も、次の書き出しで入る。
 
+
+## D142 (2026-12-14) 読み取りを sendou.ink の Scanner に載せ替える（第 1 段: 保存済みの録画を読み、MCP で差し替える）
+- 背景: ユーザーが数試合試して「超正確…読み取り部分は、もうスキャナーに載せ替えていいや」。Scanner は sendou-ink/sendou.ink（AGPL-3.0）。ライブはクリップだけ・データはブラウザの中で、VoD は CLI（`pnpm scanner:scan-vod`）で読める。
+- 決め方: InkGraph は録画・保存・Claude への橋渡しを続け、読み取りは Scanner を **別のプログラム** として呼ぶ。Scanner のコードは InkGraph に入れない。sendou.ink の中で動く橋渡し `scanner-bridge/tape-to-matches.ts` だけ AGPL-3.0（フォルダに LICENSE）。
+- 追加: `web/src/scanner_reading.js`（ScannerMatch → record と同じ形の読み。対応表と変換だけの純粋なモジュール）、`desktop/scanner/run.mjs`（Scanner と橋渡しを起こす）、`desktop/scanner/scan.mjs`（保存済みの試合を読み `ai-export/scanner/<id>.json` を書く）、MCP サーバーの差し替え（`reading:"scanner"`、`get_analysis` は `reading:"inkgraph"` で元の読み。`INKGRAPH_READING=inkgraph` で止める）、`desktop/package.json` の同梱、`docs/SCANNER.md`。
+- 項目: holder・lamp_deaths は PR #211 と同じ名前（lamp_deaths の位置は結果画面の並びで、名前が付く）。新しく death_ctx[].killed_by（倒した相手のブキ・名前）、players（8 人）、special_intervals。スペシャルの回数は結果画面の数。
+- テスト: `web/tools/scanner_reading_check.mjs`（対応表が資料と同じ表記、手で作った試合の変換、MCP の差し替え。`SENDOU_TAPES` を付けると sendou.ink の見本でデス数を突き合わせる）。sendou.ink の見本で、結果画面のデス数とランプのデス数は、ランプで読めた 14 試合（途中から録った 1 試合を除く）のうち 12 試合で一致（2 試合は 1〜2 回ずれる）。
+- 要らなくなる部分（消していない）: InkGraph の読み取り（`web/src/core/`）、PR #211 の大半、PR #212 の読み取りスクリプト。詳しくは `docs/SCANNER.md`。
+- 未確認: PC に sendou.ink を入れて実際の録画で動かすこと（入れる前にユーザーに確認）、読み取りの速さ、録画で目視確認した 101 か所との突き合わせ、ランプでのスペシャルの終わり方の分け方。
+
+## D143 (2026-12-14) Scanner のコードを取り込み、試合中にリアルタイムで読む（InkGraph を AGPL-3.0 に）
+- 背景: ユーザーが「1でいいよ」（Scanner のコードを取り込み、アプリ単体で動き、InkGraph を AGPL-3.0 にする案）、続けて「リアルタイムにして」。D142 の「別のプログラムとして呼ぶ・コードを入れない」をやめる。
+- 取り込み: sendou.ink（コミット a5bd951）の Scanner のうち要るファイルだけを `scanner/vendor/sendou.ink/` に写した（`scanner/tools/vendor.mjs`、95 ファイル）。資料は sendou-ink/assets（コミット 700e1c3）から PNG にして `web/public/scanner/assets/`（281 ファイル、約 10 MB）。PNG を読む部分は自前（ブラウザは DecompressionStream、Node は zlib）。
+- リアルタイム: `web/src/scanner_live.js` が、キャプチャの <video> から Scanner が読みたい時刻のコマだけを Web Worker（`web/public/scanner/worker.js`）へ渡す。試合を保存したら、そのバトルの区間（開始 60 秒前〜終了 120 秒後）で試合を組み立て、試合に `scanner` として付ける（結果画面が読めるまで最大 45 秒待つ）。`ai_export.js` が `scanner_reading`（record と同じ形）を records.json に書き、MCP はそれを先に使う。録画は残す。
+- 録画の読み直し: `desktop/scanner/scan.mjs` は同梱の `scanner/dist/inkgraph-scanner.mjs` を Electron の Node で動かす（sendou.ink の checkout・pnpm は要らない）。`scanner-bridge/` は消した。
+- ライセンス: リポジトリに `LICENSE`（AGPL-3.0）と `NOTICE.md`（sendou.ink の著作権表示、資料の出どころ）を置いた。ビルドしたファイルの先頭にも書く。
+- テスト: sendou.ink の判定の見本（スコアボード・デス・キル・開始・カウント・ランプ・ミニマップなど 15 組、約 1150 件）を、同梱の資料と自前の PNG 読みで動かし、2 件以外一致（実況の観戦画面とプライベートマッチの履歴。PNG を普通に読んでも同じ結果で、InkGraph では使わない画面）。見本の画面から作った 33 秒の動画を道具で読み、試合（ルール・ステージ・スコア・8 人）とデス 1 回を組み立てられた。1 コマ約 120 ミリ秒（この環境の CPU 1 コア）。
+- 未確認: Electron（Windows）の中での Worker の動作と負荷、実際の試合での読み、試合中の読みと録画の読み直しの一致。
+
+
+## D144 (2026-12-14) 前の試合の保存で、今の試合のライブの数字を上書きしない
+- 背景: ユーザーの実機で、2 試合目のライブ表示がキル 7・デス 11・SP 5（検出は 3・4・2）。1 試合目の保存が 2 試合目の開始後に終わり、保存時の処理が 1 試合目の確定値（4・7・3）をライブの数字に入れて、そこに足していた。保存されたデータは正しい。
+- 直し: 保存された試合が今の試合より前のもの（`ord !== curOrd`）なら、件数と要修正の印だけを更新し、数字・状態表示・結果の箱は変えない。
+- テスト: `web/tools/live_older_match_check.mjs`（直す前は失敗し、直した後は通る）。
+
+## D145 (2026-12-14) Scanner が読んだ情報を全部記録し、画面に出す
+- 背景: ユーザーが「読み取ってる情報を全部出すようにして」。一覧画面と、ライブの「この試合」の最後。
+- 記録: `scanner_reading.js` に、ギアパワー（`players[].abilities`）、倒した相手（`kill_log`）、8 人のスペシャルが溜まっていた区間（`lamp_specials`）、ペナルティ（`penalty_series`）、最終カウント（`final_score`）を足し、MCP の get_analysis でも返す。
+- 画面: `scanner_view.js`。試合一覧の行の下（開くと出る）、試合の詳細、ライブの「この試合」の下（次の試合が始まると消える）。表示だけで、試合のデータは変えない。
+- 未確認: 足した項目と録画の突き合わせ。
+
+## D146 (2026-12-14) InkGraph の検知と Scanner の読みを、結果画面の回数で突き合わせて組み立てる
+- 背景: 実機でスペシャルは InkGraph のほうが結果画面に合う試合が続いた。ユーザーが「結果で答え合わせして、どっちが正しいか見てタイムラインを組み立てる」案を出した。
+- 決まり（`scanner_reading.js` の `reconcile`）: 時刻はバトル開始の差を引いてそろえ、デス・キルは 4 秒以内、スペシャルは区間が重なる（前後 5 秒）ものを同じ出来事にする。両方にあるものは採る。片方だけのものは、結果画面の回数に足りないぶんだけ採る。キルは K+A が上限。発動かやられたかが割れたら、回数が足りなければ発動。人が直し終えた試合は InkGraph を使う。元の検知はどちらも書き換えない。
+- 使う所: MCP の差し替え（`overlayRecord`）と画面の「自分のタイムライン」。試合一覧の行の数字は InkGraph の検知のまま。
+- 2026-12-14 の実機 9 試合: デスはすべて結果画面と一致。スペシャルは 8 試合で一致し、1 試合は両方とも 2 回足りなかった。
+- 分からないこと: 回数が合っていても時刻が正しいとは限らない（録画との突き合わせは未確認）。
+- テスト: `web/tools/reconcile_check.mjs`。

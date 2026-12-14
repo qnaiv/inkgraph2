@@ -7,6 +7,7 @@ import { CaptureGuard } from './capture_guard.js';
 import { countCheck } from './count_check.js';
 import * as StageLib from './stage_lib.js';
 import { desktop, isDesktop, recordingAvailable } from './desktop.js';
+import { ScannerLive, scannerEnabled } from './scanner_live.js';
 import { MatchRecorder, pickRecordingStart, videoSupported, getVideoOn, getAudioOn, videoFilename, saveVideo, ensureDirPermission } from './video_rec.js';
 export async function listDevices() {
   try { const s = await navigator.mediaDevices.getUserMedia({ video: true }); s.getTracks().forEach(t => t.stop()); } catch (e) { /* permission denied */ }
@@ -74,6 +75,25 @@ export class Session {
     }
 
     this.liveLoop(); this.ringStart();
+    this.scannerStart();
+  }
+  // D143: 同梱の Scanner で、試合中にリアルタイムで読む。失敗しても、これまでの検出と録画は続ける
+  async scannerStart() {
+    if (!scannerEnabled(isDesktop())) return;
+    try { this.scanner = new ScannerLive(this.video, () => this.now(), { onStatus: s => this.cb.scannerStatus?.(s) }); await this.scanner.start(); }
+    catch (e) { console.warn('scanner start failed', e); this.cb.scannerStatus?.({ level: 'error', msg: 'Scanner: 読み取りを始められませんでした（' + (e?.message || e) + '）' }); try { await this.scanner?.stop(); } catch { /* ignore */ } this.scanner = null; }
+  }
+  /** D143: 保存した試合に、その区間の Scanner の読み（m.scanner）を付ける。結果画面の読みを少し待つので、保存とは別に後から書く */
+  scannerAttach(rec) {
+    const sc = this.scanner; if (!sc || !rec || !rec.id || !Array.isArray(rec.battle)) return;
+    const job = (async () => {
+      const got = await sc.matchFor(rec.battle).catch(e => { console.warn('scanner attach failed', e); return null; });
+      if (!got) return;
+      const m = await db.getMatch(rec.id); if (!m) return;
+      m.scanner = got; await db.putMatch(m); rec.scanner = got;
+      this.cb.scannerAttached?.({ id: rec.id, ok: !!got.match, unbacked: got.unbacked, stats: got.stats });
+    })();
+    this.scannerJobs = (this.scannerJobs || Promise.resolve()).then(() => job);
   }
   now() { return (performance.now() - this.t0) / 1000; }
   _notifyInterrupted(info) {
@@ -270,6 +290,7 @@ export class Session {
     try { await db.enforceRetention(); } catch (e) { console.warn('enforceRetention failed', e); }
     try { await db.enforceCapacity(); } catch (e) { console.warn('enforceCapacity failed', e); }
     this.cb.match?.(rec);
+    this.scannerAttach(rec);
   }
   async stop() {
     if (!this.running) return;
@@ -289,6 +310,7 @@ export class Session {
       await new Promise(r => setTimeout(r, 300));
       await this.saving;
     }
+    if (this.scanner) { this.scanner.cutWaits(); await this.scannerJobs; await this.scanner.stop().catch(() => {}); this.scanner = null; }
     if (this.stream) this.stream.getTracks().forEach(t => t.stop());
     this.worker?.terminate();
     this.cb.stopped?.();
