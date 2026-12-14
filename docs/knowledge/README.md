@@ -15,6 +15,7 @@
 | [self-events.md](self-events.md) | 自分のデス・キル・スペシャルを画面のどこで見分けるか（自動判定が見ている場所と決め方）と、記録と映像の照らし合わせ方 | 解説動画の台本で「自分が落ちた・倒した・スペシャルを使った」を言う前（D122）。`get_reference` の `self_events` |
 | [advice-priority.md](advice-priority.md) | 解説の指摘の優先の段（試合の勝敗を分けた前提が先、その場の操作は最後）と、ブキの役割に合わない指摘の見分け方 | 解説動画の台本で「こうすべき」を決めるとき（D131）。素材の `knowledge.priority` に段の行が入る |
 | [explain-lessons.md](explain-lessons.md) | 解説動画で実際に起きた見当違いと、その原因・決まり | 台本を書く前に読む（D122）。`get_reference` の `explain_lessons` |
+| [../../.claude/skills/splatoon-coach/](../../.claude/skills/splatoon-coach/SKILL.md) | 録画を渡されたらコーチングするスキル。録画を自分で読み、InkGraph の記録と突き合わせ、食い違いだけコマで見る（D141） | ここの資料（advice-priority・explain-lessons・self-events・辞書）をそのまま使う。資料を写さない |
 | [auto-rules.md](auto-rules.md) | タイムラインから「流れが変わった場面」を検知し、観点を付け、定型文で解説を組み立てるルール（案）。出力の形と、Claude に渡すもの | 実装（web/src に検知モジュールを足す）の設計 |
 
 ## 流れ（予定）
