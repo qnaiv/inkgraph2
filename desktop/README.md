@@ -37,6 +37,12 @@ Web 版（`../web`）を Electron で包んだものです。解析・保存・�
 | `get_reference` | スプラトゥーン3 の資料（`docs/knowledge` の md）。`topic`＝stages / weapons / weapon_dict（ブキ辞書） / stage_dict（ステージ辞書） / spec / turning_points / auto_rules / index、`name` を渡すとその名前の行だけ（stage_dict はそのステージのファイル） |
 | `list_truth` | 正解データ（「修正済み」にした試合）の一覧。正しい回数・誤検出と見逃しの数・人が直した結果画面の項目（D116） |
 | `get_truth` | 正解データ 1 試合分。正しいデス・キル・スペシャルの時刻、誤検出・見逃し、直した後のルール・ステージなど（D116） |
+| `list_explain_candidates` | 解説動画にする試合の候補（録画のある直近 20 試合から、流れが大きく動いた場面の点数が高い順に 5 つ）（D117） |
+| `get_explain_package` | 1 試合分の解説用パッケージ（試合の情報・場面 2〜3 個の事実と見立ての下書き・根拠になる資料の行・台本の書き方・場面ごとのコマの一覧の画像）と、動画を作っている途中か・できたか（D117〜D119） |
+| `save_explain_script` | Claude が書いた台本（題・場面ごとの字幕と読み上げ・まとめ）を `explain/<試合ID>/script.json` に保存（D117） |
+| `make_explain_video` | 台本（無ければ定型文）から、字幕と読み上げつきの mp4 を作り始める。終わりは `get_explain_package` で確かめる（D117） |
+
+- 解説動画（D117〜D119）: 場面の候補と見立ての下書きは手元のルール（`web/src/turning_points.js`）で作り、場面ごとのコマの一覧（切り出し範囲の 12 コマ）といっしょに Claude に渡します。Claude はコマで原本を見て、映像で確かめたこと（seen）つきの台本を書きます（自動解析と食い違えば映像を正とする）。動画は手元の ffmpeg で作り、録画と同じフォルダの `解説/<録画名>_解説.mp4` に置きます。ゲーム画面を少し小さくして下にセリフの字幕の帯を作り、画面の文字はセリフと「こうすべき」という指摘だけです。読み上げはずんだもん（VOICEVOX、語尾に「のだ」は付けない）で、入っていなければ公式サイト（https://voicevox.hiroshiba.jp/）から入れるよう案内します。動画には「VOICEVOX:ずんだもん」のクレジットが出ます。手で試すときは `node desktop/mcp/explain_video.mjs --pick`（候補）→ `--id <試合> --package`（素材とコマの一覧）→ 台本を `ai-export/explain/<試合>/script.json` に置いて `--id <試合>`。
 
 - 正解データ: 要修正の試合を「修正済み」にすると（未確認の検出が 0 のとき）、書き出し先の `truth/` に 1 試合 1 ファイルで書かれます（検出をやり直す信号 cues を含む。録画・静止画は含まない）。要修正パック（ZIP）を書き出さなくても、リポジトリで `node web/tools/regress_import.mjs --from-export` を実行すると、回帰テストに取り込めます。
 

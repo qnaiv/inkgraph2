@@ -1,5 +1,6 @@
 // InkGraph AI 連携: MCP サーバー（stdio・依存ゼロ）。アプリが書き出した records.json を読み、Claude / Gemini CLI などに試合の要約を渡す。読み取り専用。
 // b22: 録画のあるこの PC 上では、録画のパス・指定した秒のコマ（画像）・検出の根拠・人の訂正（訂正前/後）も返す。コマは同梱の ffmpeg で 1 枚ずつ取り出す（動画全体は渡さない）。
+// D117〜D119: 解説動画の流れ（list_explain_candidates・get_explain_package・save_explain_script・make_explain_video）。書くのは ai-export/explain/<試合ID>/ の台本と、録画の隣の「解説」フォルダの mp4 だけ。
 // stdout には JSON-RPC だけを書く（ログは stderr）。
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
-const SERVER_INFO = { name: 'inkgraph-ai', version: '0.3.0' };
+const SERVER_INFO = { name: 'inkgraph-ai', version: '0.4.0' };
 
 const exportDir = () => process.env.INKGRAPH_AI_EXPORT_DIR || path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'InkGraph', 'ai-export');
 const log = (...a) => process.stderr.write(a.join(' ') + '\n');
@@ -28,6 +29,10 @@ function loadAggregate() {
   }
   return aggregatePromise;
 }
+
+// D117: 解説動画（explain_video.mjs。turning_points.js を読む）
+let explainPromise = null;
+const loadExplain = () => (explainPromise ||= import(pathToFileURL(path.join(HERE, 'explain_video.mjs')).href));
 
 class NoData extends Error {}
 function readJson(name) {
@@ -78,11 +83,20 @@ function runFfmpeg(args) {
     p.on('close', code => { const buf = Buffer.concat(out); fin(code === 0 && buf.length ? { ok: true, buf } : { ok: false, reason: `コマを取り出せませんでした（位置が録画の長さを超えている／壊れた録画の可能性）${err ? ': ' + err.trim().split('\n').pop() : ''}` }); });
   });
 }
-/** 1 コマ（JPEG）。容量の上限を超えたら、画質→幅の順に下げて撮り直す */
-async function grabFrame(file, pos, width) {
+// D122: 自分のデス・キル・スペシャルの決め手が出る場所（1280×720 での x0, y0, x1, y1。docs/knowledge/self-events.md）
+const ZOOMS = {
+  dpad: { box: [0, 520, 400, 720], what: '左下の十字キーのあたり（自分のデスの「やられた」が出る。裏付け）' },
+  notice: { box: [180, 400, 1100, 720], what: '画面の下半分の中央（自分のキルの「〈名前〉をたおした!」が出る）' },
+  gauge: { box: [1080, 0, 1280, 170], what: '右上のスペシャルゲージ（自分のスペシャル）' },
+  count: { box: [330, 85, 950, 205], what: '上のカウントの「のこり」とホコ・ヤグラのトラック（どちらのチームの数字が場面の中で減ったか。左が自チーム）' },
+  icons: { box: [330, 0, 950, 90], what: '上のイカランプ（自分のランプの×、ホコを持つ人はブキの絵がホコの絵に変わる。自動判定は左チームの左端を自分として扱う。味方が同じころやられると×を取り違えやすい）' }
+};
+const zoomVf = (z, w) => { const [x0, y0, x1, y1] = ZOOMS[z].box; return `crop=iw*${x1 - x0}/1280:ih*${y1 - y0}/720:iw*${x0}/1280:ih*${y0}/720,scale=${w}:-2`; };
+/** 1 コマ（JPEG）。容量の上限を超えたら、画質→幅の順に下げて撮り直す。zoom があればその場所だけを切り出して拡大 */
+async function grabFrame(file, pos, width, zoom = null) {
   let w = width, q = 4, last = null;
   for (let i = 0; i < 4; i++) {
-    const r = await runFfmpeg(['-v', 'error', '-ss', Math.max(0, pos).toFixed(3), '-i', file, '-frames:v', '1', '-vf', `scale='min(${w},iw)':-2`, '-q:v', String(q), '-f', 'image2pipe', '-vcodec', 'mjpeg', '-']);
+    const r = await runFfmpeg(['-v', 'error', '-ss', Math.max(0, pos).toFixed(3), '-i', file, '-frames:v', '1', '-vf', zoom ? zoomVf(zoom, w) : `scale='min(${w},iw)':-2`, '-q:v', String(q), '-f', 'image2pipe', '-vcodec', 'mjpeg', '-']);
     if (!r.ok) return r;
     last = r;
     if (r.buf.length <= FRAME_BYTES) return r;
@@ -106,7 +120,7 @@ function videoState(r) {
 }
 const inRange = (t, from, to) => t >= from && t <= to;
 
-const REF_FILES = { stages: 'stages.md', weapons: 'weapons.md', spec: 'splatoon3-spec.md', turning_points: 'turning-points.md', auto_rules: 'auto-rules.md', index: 'README.md' };
+const REF_FILES = { stages: 'stages.md', weapons: 'weapons.md', spec: 'splatoon3-spec.md', turning_points: 'turning-points.md', auto_rules: 'auto-rules.md', self_events: 'self-events.md', explain_lessons: 'explain-lessons.md', index: 'README.md' };
 function readKnowledge(file) {
   for (const dir of [path.join(HERE, 'knowledge'), path.join(HERE, '..', '..', 'docs', 'knowledge')]) {
     try { return fs.readFileSync(path.join(dir, file), 'utf8'); } catch { /* 次の場所 */ }
@@ -151,6 +165,22 @@ function stageDict(q) {
   if (hit.length === 1) return text(hit[0].md);
   if (hit.length > 1) return text(`「${q}」に当たるステージが複数あります。正確な名前で引いてください:\n` + hit.map(f => `- ${firstLine(f.md)}`).join('\n'));
   return text(`ステージ辞書に「${q}」はありません。表記は topic stages の一覧に合わせてください（資料はスプラトゥーン3だけ）。`);
+}
+
+// スペシャル辞書: name にスペシャル名を渡すとそのファイル。ブキ名を渡すと、weapons.md の表でそのブキのスペシャルを引いて、そのファイル（D139）
+function specialDict(q) {
+  const files = listKnowledge('specials');
+  if (!files) return fail('スペシャル辞書（knowledge/specials/）が見つかりません');
+  if (!q) return text('スペシャル辞書（1 スペシャル 1 ファイル。name にスペシャル名かブキ名を渡すと、そのファイルだけ返す）:\n' + files.map(f => `- ${f.file}: ${firstLine(f.md)}`).join('\n'));
+  const byName = n => files.filter(f => normName(firstLine(f.md)).includes(normName(n)));
+  let hit = byName(q), via = '';
+  if (!hit.length) {
+    const row = (readKnowledge('weapons.md') || '').split(/\r?\n/).map(l => l.split('|').map(c => c.trim())).find(c => c.length > 4 && normName(c[1]) === normName(q));
+    if (row) { const sp = row[3].replace(/\s*※\d+/, ''); hit = byName(sp); via = `${row[1]} のスペシャルは ${sp}（weapons.md）。\n\n`; }
+  }
+  if (hit.length === 1) return text(via + hit[0].md);
+  if (hit.length > 1) return text(`「${q}」に当たるスペシャルが複数あります。正確な名前で引いてください:\n` + hit.map(f => `- ${firstLine(f.md)}`).join('\n'));
+  return text(`スペシャル辞書に「${q}」はありません。スペシャル名かブキ名を topic weapons の表記で渡してください（資料はスプラトゥーン3だけ）。`);
 }
 
 function pickRows(md, name) {
@@ -221,7 +251,8 @@ const TOOLS = [
         id: { type: 'string', description: '試合の id' },
         times: { type: 'array', items: { type: 'number' }, minItems: 1, maxItems: MAX_FRAMES, description: '見たい時刻（秒）' },
         base: { type: 'string', enum: ['battle', 'video'], description: '既定 battle＝バトル開始からの秒。video＝録画の先頭からの秒' },
-        width: { type: 'integer', minimum: 160, maximum: 1280, description: '画像の幅。既定 640' }
+        width: { type: 'integer', minimum: 160, maximum: 1280, description: '画像の幅。既定 640' },
+        zoom: { type: 'string', enum: ['dpad', 'notice', 'gauge', 'icons', 'count'], description: 'その場所だけを切り出して拡大する（D122）。dpad＝左下の十字キーのあたり、notice＝下半分の中央（キルの通知）、gauge＝右上のスペシャルゲージ、icons＝上の人数アイコン、count＝上のカウントの「のこり」とホコ・ヤグラのトラック（D128。どちらのチームが進めたかを場面の初めと終わりで比べる）。自分のデス・キル・スペシャルやチームの決め手を確かめるときに使う' }
       },
       required: ['id', 'times'], additionalProperties: false
     }
@@ -238,11 +269,11 @@ const TOOLS = [
   },
   {
     name: 'get_reference',
-    description: 'スプラトゥーン3の資料（docs/knowledge の md）を返す。ステージ名・ブキ名・ステージ別の数値（ヤグラのカンモン、エリアの数など）・ブキのサブ/スペシャル・ルール仕様・流れが変わる観点は、記憶で書かずに必ずここから引く。name を渡すと、その名前を含む表の行だけ（見出しと表の頭つき）を返すのでトークンが少なくて済む。ブキの射程・塗り・役割・立ち回りは weapon_dict、ステージの地形・ルールごとの考え方・よく使う場所は stage_dict で、試合に出たブキ・ステージの分だけ name で引く。対象はスプラトゥーン3だけ。',
+    description: 'スプラトゥーン3の資料（docs/knowledge の md）を返す。ステージ名・ブキ名・ステージ別の数値（ヤグラのカンモン、エリアの数など）・ブキのサブ/スペシャル・ルール仕様・流れが変わる観点は、記憶で書かずに必ずここから引く。name を渡すと、その名前を含む表の行だけ（見出しと表の頭つき）を返すのでトークンが少なくて済む。ブキの射程・塗り・役割・立ち回りは weapon_dict、ステージの地形・ルールごとの考え方・よく使う場所は stage_dict、スペシャルの使い方・相手に使われたときの対処は special_dict で、試合に出たブキ・ステージ・スペシャルの分だけ name で引く。対象はスプラトゥーン3だけ。',
     inputSchema: {
       type: 'object',
       properties: {
-        topic: { type: 'string', enum: ['stages', 'weapons', 'weapon_dict', 'stage_dict', 'spec', 'turning_points', 'auto_rules', 'index'], description: 'stages＝全ステージ×ルール、weapons＝全メインブキとサブ/スペシャル、weapon_dict＝ブキ辞書（name にブキ名か系統名。省くと系統の一覧）、stage_dict＝ステージ辞書（name にステージ名。省くと一覧）、spec＝基本仕様・ルール、turning_points＝流れが変わる観点、auto_rules＝自動判定の決まり、index＝資料の目次' },
+        topic: { type: 'string', enum: ['stages', 'weapons', 'weapon_dict', 'stage_dict', 'special_dict', 'spec', 'turning_points', 'auto_rules', 'self_events', 'explain_lessons', 'index'], description: 'stages＝全ステージ×ルール、weapons＝全メインブキとサブ/スペシャル、weapon_dict＝ブキ辞書（name にブキ名か系統名。省くと系統の一覧）、stage_dict＝ステージ辞書（name にステージ名。省くと一覧）、special_dict＝スペシャル辞書（name にスペシャル名かブキ名。省くと一覧）、spec＝基本仕様・ルール、turning_points＝流れが変わる観点、auto_rules＝自動判定の決まり、self_events＝自分のデス・キル・スペシャルを画面のどこで見分けるか、explain_lessons＝解説動画で間違えたこと、index＝資料の目次' },
         name: { type: 'string', description: 'ステージ名・ブキ名など。含む行だけを返す（例: チョウザメ造船、スプラシューター）。stage_dict ではそのステージのファイル全体' }
       },
       required: ['topic'], additionalProperties: false
@@ -257,8 +288,82 @@ const TOOLS = [
     name: 'get_truth',
     description: '正解データ 1 試合分: 正しいデス・キル・スペシャルの時刻（at＝バトル開始からの秒、t＝解析時刻）、ソフトの誤検出・見逃し、直した後の結果画面の値（ルール・ステージ・マッチタイプ・K+A・デス・スペシャル）、人が直した項目（ソフトの読み→人の値）。検出をやり直す信号（cues）は大きいので返さず、そのファイルの場所（file）を返す。回帰テストに取り込むには、リポジトリで node web/tools/regress_import.mjs --from-export を実行する。',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'list_truth の id' } }, required: ['id'], additionalProperties: false }
+  },
+  {
+    name: 'list_explain_candidates',
+    description: '自分専用の解説動画にする試合の候補を返す。録画のある自分の試合を新しい順に limit 件見て、流れが大きく変わった場面（良い・悪い）の大きさ teach_score の高い順に top 件。場面の選び方は手元のルール（AI なし）。解説動画を作るときに最初に呼ぶ。',
+    inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 100, description: '見る試合の数。既定 20' }, top: { type: 'integer', minimum: 1, maximum: 20, description: '返す候補の数。既定 5' } }, additionalProperties: false }
+  },
+  {
+    name: 'get_explain_package',
+    description: '解説動画の素材を返す: 試合の情報、動画に使う場面 2〜3 個（向き・きっかけ・事実 facts・見立ての下書き assess・切り出し範囲 clip）、見立ての根拠になる資料の行（knowledge）、台本の書き方、そして場面ごとのコマの一覧の画像（切り出し範囲を 12 等分、4×3）。facts と assess は録画を見ずに数字から作った下書きで、ずれることがある。必ずコマの一覧を見て（細かいところは get_frames）、映像で確かめたことを台本の seen に書き、映像を正として台本を書いて save_explain_script で保存する。動画を作り始めた後は、作成の状態（video）も返す。',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: '試合の id（list_explain_candidates から）' } }, required: ['id'], additionalProperties: false }
+  },
+  {
+    name: 'save_explain_script',
+    description: '解説動画の台本を保存する（ai-export/explain/<試合ID>/script.json）。形は get_explain_package の script_guide のとおり。場面ごとの seen（映像で確かめたこと）が空・場面の id が素材とそろわない・語尾に「のだ」がある・試合の勝敗を分けた前提（macro）が無い・指摘のある場面でその後の動きの確かめ（followup）が無い・文に何秒の出来事か（at）が無い・at が映像で確かめた時刻でない・倒した／やられた等を言う文の時刻にその確かめが無い・これまでの解説と比べた新しい気づき（novelty）が無い、などは、理由つきのエラーで保存しない。保存したら make_explain_video で動画にする。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: '試合の id' },
+        script: { type: 'object', description: '{ intro:[{ text, at }], scenes:[{ id, seen:[{ t, text }], checks, narration:[{ text, at: 秒 か [始め, 終わり] }], take:[文], focus: 秒, telop, skip? }], summary:{ points:[…], narration:[文] }, macro, weapon, novelty }。at は文で話す出来事が映る秒（D137）' }
+      },
+      required: ['id', 'script'], additionalProperties: false
+    }
+  },
+  {
+    name: 'make_explain_video',
+    description: '解説動画（mp4）を、この PC で作り始める。save_explain_script で保存した台本が要る（映像を見て書いた台本だけで作る）。読み上げはずんだもん（VOICEVOX）。VOICEVOX が起動していなければ入っているエンジンを起動し、入っていなければ失敗する（video.error に公式サイトの案内が出る）。作成は裏で進み（1〜2 分）、すぐ戻る。できたかどうかと出力先は get_explain_package の video で確かめる。出力先は録画と同じフォルダの「解説」フォルダ。',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: '試合の id' }, tts: { type: 'string', enum: ['voicevox', 'sapi', 'none'], description: '読み上げ。既定 voicevox（ずんだもん）。sapi・none は確かめ用' } }, required: ['id'], additionalProperties: false }
   }
 ];
+
+const pidAlive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+async function explainTool(name, args) {
+  const ex = await loadExplain(), dir = exportDir();
+  if (name === 'list_explain_candidates') {
+    const lim = Math.max(1, Math.min(100, Math.floor(+args.limit) || 20)), top = Math.max(1, Math.min(20, Math.floor(+args.top) || 5));
+    const rows = await ex.candidates(loadRecords(), { limit: lim, top });
+    return text(pretty({ count: rows.length, candidates: rows, note: rows.length ? '次は get_explain_package に id を渡す。teach_score は手元のルールでの目安（検出はずれることがある）。' : '録画のある自分の試合で、流れが変わった場面が 2 つ以上ある試合がありません（直近の試合）。limit を増やすと古い試合も見ます。' }));
+  }
+  const r = needRecord(args.id), wd = ex.workDirOf(r.id, dir);
+  if (name === 'get_explain_package') {
+    const pkg = await ex.buildPackage(r);
+    if (ex.hasVideo(r)) await ex.withSheets(r, pkg, { exportDir: dir, workDir: wd, ffmpeg: findFfmpeg() });
+    let st = ex.readStatus(r.id, dir);
+    if (st && st.state === 'rendering' && st.pid && !pidAlive(st.pid)) st = { ...st, state: 'failed', error: '作成の途中で止まりました（ログ: render.log）' };
+    const content = [{ type: 'text', text: pretty({ ...pkg, video_file: ex.hasVideo(r) ? r.video.path : null, script_saved: fs.existsSync(path.join(wd, 'script.json')), video: st, script_guide: ex.SCRIPT_GUIDE }) }];
+    // D137: できた動画の照らし合わせ（文ごとに、話す出来事の瞬間のコマ）
+    if (st && st.state === 'done' && st.verify) for (const [i, f] of (st.verify.sheets || []).entries()) {
+      try { content.push({ type: 'text', text: `できた動画の照らし合わせ ${i + 1} 枚目（${st.verify.how}）` }, { type: 'image', data: fs.readFileSync(f).toString('base64'), mimeType: 'image/jpeg' }); } catch { /* 読めなければ文字だけ */ }
+    }
+    for (const s of pkg.scenes) if (s.sheet) {
+      try { content.push({ type: 'text', text: `場面 ${s.id} のコマの一覧（${s.sheet.layout}。時刻: ${s.sheet.times.join(', ')} 秒）` }, { type: 'image', data: fs.readFileSync(s.sheet.file).toString('base64'), mimeType: 'image/jpeg' }); } catch { /* 読めなければ文字だけ */ }
+    }
+    return { content };
+  }
+  if (name === 'save_explain_script') {
+    const pkg = await ex.buildPackage(r);
+    if (pkg.scenes.length < 2) return fail('この試合では流れが変わった場面が 2 つ見つからないので、解説動画にできません');
+    let sc; try { sc = ex.normalizeScript(args.script, pkg); } catch (e) { return fail(`台本を保存しませんでした: ${e.message}`); }
+    fs.mkdirSync(wd, { recursive: true }); fs.writeFileSync(path.join(wd, 'script.json'), JSON.stringify(sc, null, 1));
+    return text(pretty({ saved: path.join(wd, 'script.json'), scenes: sc.scenes.length, sentences: sc.intro.length + sc.scenes.reduce((a, s) => a + s.narration.length + s.take.length, 0) + sc.summary.narration.length, next: 'make_explain_video で動画にする' }));
+  }
+  if (name === 'make_explain_video') {
+    if (!ex.hasVideo(r)) return fail(videoState(r).reason || 'この試合の録画が見つかりません');
+    if (!fs.existsSync(path.join(wd, 'script.json'))) return fail('台本がありません。get_explain_package でコマの一覧を見て、映像で確かめたこと（seen）つきの台本を save_explain_script で保存してから作ってください');
+    const st = ex.readStatus(r.id, dir);
+    if (st && st.state === 'rendering' && st.pid && pidAlive(st.pid)) return text(pretty({ state: 'rendering', started: st.started, note: 'すでに作成中です。get_explain_package の video で確かめてください' }));
+    fs.mkdirSync(wd, { recursive: true });
+    const logf = path.join(wd, 'render.log'), fd = fs.openSync(logf, 'w');
+    const a = [path.join(HERE, 'explain_video.mjs'), '--id', r.id, '--export-dir', dir];
+    if (args.tts) a.push('--tts', String(args.tts));
+    const p = spawn(process.execPath, a, { detached: true, windowsHide: true, stdio: ['ignore', fd, fd], env: process.env });
+    p.unref(); fs.closeSync(fd);
+    return text(pretty({ state: 'started', pid: p.pid, script: '保存した台本', log: logf, note: '1〜2 分かかります。できたら get_explain_package の video.state が done になり、video.out に mp4 の場所が出ます。' }));
+  }
+  return null;
+}
 
 async function callTool(name, args = {}) {
   try {
@@ -293,13 +398,15 @@ async function callTool(name, args = {}) {
       const base = args.base === 'video' ? 'video' : 'battle', off = base === 'battle' ? num(st.v.battle_start_pos) : 0;
       if (!Number.isFinite(off)) return fail('この試合は録画の開始位置（t0）が分からないので、バトル開始からの秒では指定できません。base:"video" で録画の先頭からの秒を渡してください');
       const width = Math.max(160, Math.min(1280, Number.isFinite(+args.width) && args.width ? Math.floor(+args.width) : 640));
+      if (args.zoom != null && !ZOOMS[args.zoom]) return fail(`zoom は ${Object.keys(ZOOMS).join(' / ')} のどれかです`);
+      const zoom = args.zoom || null;
       const content = [], errs = [];
       for (const t of times) {
         const pos = t + off;
         if (pos < 0) { errs.push(`${t} 秒: 録画の開始より前です（録画内の位置 ${pos.toFixed(1)} 秒）`); continue; }
-        const g = await grabFrame(st.v.path, pos, width);
+        const g = await grabFrame(st.v.path, pos, width, zoom);
         if (!g.ok) { errs.push(`${t} 秒（録画内 ${pos.toFixed(1)} 秒）: ${g.reason}`); continue; }
-        content.push({ type: 'text', text: `${base === 'battle' ? 'バトル開始から' : '録画の先頭から'} ${t} 秒（録画内 ${pos.toFixed(1)} 秒）` });
+        content.push({ type: 'text', text: `${base === 'battle' ? 'バトル開始から' : '録画の先頭から'} ${t} 秒（録画内 ${pos.toFixed(1)} 秒）${zoom ? `・拡大: ${ZOOMS[zoom].what}` : ''}` });
         content.push({ type: 'image', data: g.buf.toString('base64'), mimeType: 'image/jpeg' });
       }
       if (!content.length) return fail(errs.join('\n'));
@@ -325,8 +432,9 @@ async function callTool(name, args = {}) {
       const q0 = typeof args.name === 'string' ? args.name.trim() : '';
       if (args.topic === 'weapon_dict') return weaponDict(q0);
       if (args.topic === 'stage_dict') return stageDict(q0);
+      if (args.topic === 'special_dict') return specialDict(q0);
       const file = REF_FILES[args.topic];
-      if (!file) return fail(`topic は ${[...Object.keys(REF_FILES), 'weapon_dict', 'stage_dict'].join(' / ')} のどれかです`);
+      if (!file) return fail(`topic は ${[...Object.keys(REF_FILES), 'weapon_dict', 'stage_dict', 'special_dict'].join(' / ')} のどれかです`);
       const md = readKnowledge(file);
       if (md == null) return fail(`資料 ${file} が見つかりません（knowledge フォルダがありません）`);
       const q = typeof args.name === 'string' ? args.name.trim() : '';
@@ -352,6 +460,7 @@ async function callTool(name, args = {}) {
         note: 'at＝バトル開始からの秒（get_match・get_frames と同じ）。t＝解析時刻（回帰テストの truth.json と同じ）。events は ✓ にした検出と人が足した見逃し。'
       }));
     }
+    if (['list_explain_candidates', 'get_explain_package', 'save_explain_script', 'make_explain_video'].includes(name)) return await explainTool(name, args || {});
     return null;
   } catch (e) {
     return fail(e instanceof NoData ? e.message : `エラー: ${e.message}`);

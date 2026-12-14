@@ -6,6 +6,7 @@
 //     result:'WIN'|'LOSE'|null, battle_sec, ka, deaths_result, deaths:[開始からの秒], kills:[開始からの秒],
 //     death_ctx:[{ t, alive:'3v4'(直前の生存人数。自チームは自分を含む), man:'up'|'even'|'down'(人数差), phase:'抑え'|'打開'|'互角'|null(カウントを読めたとき=ヤグラ・エリア・ホコだけ), tags:['sp_lost'|'early'|'late'|'redeath'|'trade'|'down'|'up'|'osae'|'dakai'](b03。無い・空の場合あり) }]（古い書き出しには無い）,
 //     special:{ ready, lost, activated }, first_death:秒|null,
+//     downs:{ L0〜L3（自チーム。L0 が自分）, R0〜R3（敵）: [[やられ始め, 終わり]] }|null, specials:[自分のスペシャル発動の秒]（D117。解説動画の場面選び用。古い書き出しには無い）,
 //     tags:{ length:'short'|'normal'|'long'|null, performance:'good|mid|poor'+'_win|_lose'|null, count:{ first_lead, lead_changes, max_lead, max_behind, endgame_delta, flow }|null(カウントを読めた試合（ヤグラ・エリア・ホコ）だけ) }（古い書き出しには無い） }
 export const FORMAT = 1;
 export const SESSION_GAP_MIN = 60;   // 今日の連戦: 試合の間隔がこれ以上空いたら区切る（案）

@@ -10,6 +10,9 @@ on:
       - 'web/tools/check_names.mjs'
       - 'desktop/mcp/server.mjs'
       - 'desktop/mcp/server_check.mjs'
+      - 'desktop/mcp/explain_video.mjs'
+      - 'web/src/turning_points.js'
+      - 'web/tools/turning_points_check.mjs'
       - '.github/workflows/names-check.yml'
   push:
     branches:
@@ -22,6 +25,9 @@ on:
       - 'web/tools/check_names.mjs'
       - 'desktop/mcp/server.mjs'
       - 'desktop/mcp/server_check.mjs'
+      - 'desktop/mcp/explain_video.mjs'
+      - 'web/src/turning_points.js'
+      - 'web/tools/turning_points_check.mjs'
       - '.github/workflows/names-check.yml'
   workflow_dispatch:
 
@@ -39,5 +45,7 @@ jobs:
           node-version: '20'
       - name: ステージ・ブキの一覧が資料とコードでそろっているか
         run: node web/tools/check_names.mjs
-      - name: MCP サーバー（get_reference を含む）
+      - name: 解説動画の場面選び（D117）
+        run: node web/tools/turning_points_check.mjs
+      - name: MCP サーバー（get_reference・解説動画を含む）
         run: node desktop/mcp/server_check.mjs

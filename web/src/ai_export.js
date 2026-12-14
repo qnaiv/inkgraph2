@@ -29,6 +29,14 @@ function countSeries(m, b0) {
   return out;
 }
 
+/** D117: squid_down（L0〜L3＝自チーム・L0 が自分、R0〜R3＝敵）→ { L0:[[始め, 終わり]], … }（バトル開始からの秒）。無ければ null */
+function downsOf(m, b0) {
+  const sd = m.squid_down; if (!sd || typeof sd !== 'object') return null;
+  const out = {};
+  for (const k of ['L0', 'L1', 'L2', 'L3', 'R0', 'R1', 'R2', 'R3']) out[k] = (Array.isArray(sd[k]) ? sd[k] : []).filter(e => e && Number.isFinite(e.start)).map(e => [r1(e.start - b0), r1((Number.isFinite(e.end) ? e.end : e.start) - b0)]);
+  return out;
+}
+
 /** 試合 1 件 → record（ai_summary.js の先頭に形を書いてある） */
 export function toRecord(m) {
   const r = resultOf(m), eff = effective(m), b0 = m.battle ? m.battle[0] : 0;
@@ -52,7 +60,9 @@ export function toRecord(m) {
     first_death: deaths.length ? deaths[0] : null,
     tags,
     video: m.recording && m.recording.path ? { path: m.recording.path, file: m.recording.file || null, t0: Number.isFinite(m.recording.t0) ? m.recording.t0 : null, battle_start_pos: Number.isFinite(m.recording.t0) ? r1(b0 - m.recording.t0) : null, bytes: m.recording.bytes || null } : null,
-    diag: diagOf(m), count_series: countSeries(m, b0), corrections: correctionsOf(m, b0)
+    diag: diagOf(m), count_series: countSeries(m, b0), corrections: correctionsOf(m, b0),
+    // D117: 解説動画の場面選び（turning_points.js）用。味方・敵のやられ区間と、自分のスペシャル発動の秒
+    downs: downsOf(m, b0), specials: eff.filter(e => e.kind === 'special').map(e => rel(e.t)).sort((a, b) => a - b)
   };
 }
 

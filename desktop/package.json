@@ -42,6 +42,14 @@
         "to": "mcp/ai_summary.js"
       },
       {
+        "from": "mcp/explain_video.mjs",
+        "to": "mcp/explain_video.mjs"
+      },
+      {
+        "from": "../web/src/turning_points.js",
+        "to": "mcp/turning_points.js"
+      },
+      {
         "from": "../docs/knowledge",
         "to": "mcp/knowledge",
         "filter": ["**/*.md"]

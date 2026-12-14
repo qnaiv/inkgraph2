@@ -33,7 +33,7 @@ const mk = (i, o = {}) => ({
   check(r.id === 'm1' && r.result === 'LOSE' && r.rule === 'ガチヤグラ' && r.stage === 'チョウザメ造船' && r.battle_sec === 180, '(4) record: 勝敗・ルール・ステージ・長さ', JSON.stringify(r));
   check(JSON.stringify(r.deaths) === '[19.3,50]' && r.first_death === 19.3 && r.owner === 'self' && r.fix === 'none', '(5) record: デスは開始からの秒、最初のデス、自分の試合、要修正なし');
   check(r.special.ready === 1 && r.special.activated === 1 && r.special.lost === 0, '(6) record: スペシャル', JSON.stringify(r.special));
-  const bad = Object.keys(r).filter(k => !['id', 'created', 'owner', 'fix', 'match_type', 'rule', 'stage', 'result', 'battle_sec', 'ka', 'deaths_result', 'deaths', 'death_ctx', 'kills', 'special', 'first_death', 'tags', 'video', 'diag', 'count_series', 'corrections'].includes(k));
+  const bad = Object.keys(r).filter(k => !['id', 'created', 'owner', 'fix', 'match_type', 'rule', 'stage', 'result', 'battle_sec', 'ka', 'deaths_result', 'deaths', 'death_ctx', 'kills', 'special', 'first_death', 'tags', 'video', 'diag', 'count_series', 'corrections', 'downs', 'specials'].includes(k));
   check(bad.length === 0, '(7) record は決まった項目だけ（画像・検出用の信号・録画の中身は入らない）', bad.join(',')); }
 
 // 2b. b22: 録画の位置・検出の根拠・人の訂正（訂正前/後）
@@ -47,7 +47,9 @@ const mk = (i, o = {}) => ({
   check(JSON.stringify(r.count_series) === '[[0,100,100],[100,80,60]]', '(11d) record: カウントの推移は開始からの秒', JSON.stringify(r.count_series));
   const f = Object.fromEntries(r.corrections.fields.map(x => [x.field, x]));
   check(f.mode.software === 'ガチホコバトル' && f.mode.human === 'ナワバリバトル' && f.match_type.software === 'bankara_challenge' && f.match_type.human === 'fest_open' && r.corrections.false_positives[0].rel === 20 && r.corrections.misses[0].rel === 150 && r.corrections.reviewed === true, '(11e) record: 訂正前（ソフトの読み）→ 訂正後（人の値）、誤検出と見逃しの時刻', JSON.stringify(r.corrections));
-  const plain = toRecord(mk(7)); check(plain.video === null && plain.corrections.fields.length === 0 && plain.corrections.reviewed === false, '(11f) 録画も訂正も無い試合は video:null・訂正なし'); }
+  const plain = toRecord(mk(7)); check(plain.downs && Array.isArray(plain.downs.L0) && plain.downs.L0.length === 0, '(32a) D117: やられの無い試合の downs は空の区間');
+  { const d = toRecord(mk(8, { extra: { squid_down: { L0: [{ start: 1020, end: 1028 }], R1: [{ start: 1015, end: 1023 }] } } }));
+    check(JSON.stringify(d.downs.L0) === '[[20,28]]' && JSON.stringify(d.downs.R1) === '[[15,23]]' && d.downs.R3.length === 0 && JSON.stringify(d.specials) === '[50]', '(32b) D117: downs はバトル開始からの秒、specials は自分の発動の秒', JSON.stringify({ downs: d.downs, specials: d.specials })); } check(plain.video === null && plain.corrections.fields.length === 0 && plain.corrections.reviewed === false, '(11f) 録画も訂正も無い試合は video:null・訂正なし'); }
 
 // 3. 人の修正が効く（✗ は除く／追加は入る）、他人の試合・要修正
 { const m = mk(2, { deaths: [20, 80], extra: { review: { marks: { 'death@1020.0': 'wrong' }, added: [{ kind: 'death', t: 1100 }] } } });
