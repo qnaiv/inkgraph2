@@ -1,6 +1,6 @@
 import { mergeIntoAssets } from './stage_lib.js';
 import { prepAssets } from './core/assets.js';
-import { Analyzer } from './core/analyzer.js';
+import { Analyzer, ruleSeries } from './core/analyzer.js';
 import { configureYolo, readHeaderTensor, preprocessHeader } from './yolo_runner.js';
 import { mergeYoloHeader } from './core/yolo_header.js';
 import { powerForMatchType } from './core/result.js';
@@ -129,7 +129,9 @@ self.onmessage = async (ev) => {
         resetMatchState();
         // YOLO の読み取りを待ってから試合を送る。flush（停止）はこの完了を待つので、待っている間に Worker が止められて試合が消えることはない
         matchChain = matchChain.then(async () => {
-          try { await Promise.allSettled(pend); const filled = mergeYoloHeader(rec, reads, powerForMatchType); if (filled.length) rec.yolo_filled = filled; } catch (e) { console.warn('yolo merge failed', e); }
+          try { await Promise.allSettled(pend); const filled = mergeYoloHeader(rec, reads, powerForMatchType); if (filled.length) rec.yolo_filled = filled;
+            // D139: YOLO がルールを埋めたら、推移と持ち主を作り直す（結果画面で読めなかった試合も count_series・holder が空にならない）
+            if (rec._ruleRows && filled.includes('mode')) ruleSeries(rec, rec.result_screen.mode, rec._ruleRows); } catch (e) { console.warn('yolo merge failed', e); }
           postMessage({ type: 'match', rec });
         }); },
       onEvent: e => { postMessage({ type: 'event', e });

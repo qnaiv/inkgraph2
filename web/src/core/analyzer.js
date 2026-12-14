@@ -163,22 +163,9 @@ export class Analyzer {
     rec.enemy_icons = (rs.board && ownRow) ? rs.board.filter(b => b.group === (ownRow.group === 'top' ? 'bot' : 'top')).map(b => ({ slot: `${b.group}${b.idx}`, icon: b.icon })) : [];
     // D65: 味方 4 人（自分を含む）のブキのアイコンも同じ形で保存する。自分の行には own:true を付ける（自分のブキの集計用）
     rec.ally_icons = (rs.board && ownRow) ? rs.board.filter(b => b.group === ownRow.group).map(b => (b.own ? { slot: `${b.group}${b.idx}`, icon: b.icon, own: true } : { slot: `${b.group}${b.idx}`, icon: b.icon })) : [];
-    if (isTowerRule(rs.mode) && m.tower.length) tagEvents(rec, T.series(m.tower));
-    else if ((isAreaRule(rs.mode) || isAsariRule(rs.mode)) && m.area && m.area.length) tagEvents(rec, areaSeries(m.area, 5, { holder: isAreaRule(rs.mode) }));
-    else if (isHokoRule(rs.mode) && m.hoko && m.hoko.length) tagEvents(rec, hokoSeries(m.hoko));
-    if (isTowerRule(rs.mode)) {
-      rec.tower_rows = m.tower.map(r => ({ t: r.t, own: r.own, enemy: r.enemy, g: r.grid ? 1 : 0, o: r.marker ? r.marker.owner[0] : null }));
-      rec.tower_raw = m.tower.length;
-    } else if (isAreaRule(rs.mode) || isAsariRule(rs.mode)) {
-      rec.tower_rows = (m.area || []).map(r => ({ t: r.t, own: r.own, enemy: r.enemy, g: 1, o: isAreaRule(rs.mode) && r.marker ? r.marker.owner[0] : null }));
-      rec.tower_raw = (m.area || []).length;
-    } else if (isHokoRule(rs.mode)) {
-      rec.tower_rows = (m.hoko || []).map(r => ({ t: r.t, own: r.own, enemy: r.enemy, g: 1, o: r.marker ? r.marker.owner[0] : null }));
-      rec.tower_raw = (m.hoko || []).length;
-    } else {
-      rec.tower_rows = [];
-      rec.tower_raw = 0;
-    }
+    // D139: 結果画面の見出しが読めない試合は、あとで YOLO がルールを埋める（worker.js）。そのとき推移と持ち主を作り直せるよう、読みの行を取っておく（列挙されないので保存・送信には乗らない）
+    if (!rs.mode) Object.defineProperty(rec, '_ruleRows', { value: { tower: m.tower, area: m.area || [], hoko: m.hoko || [] }, enumerable: false, configurable: true });
+    ruleSeries(rec, rs.mode, { tower: m.tower, area: m.area || [], hoko: m.hoko || [] });
     this.cur = null; this.state = 'idle'; this.deathLatch.reset(); this.liveSp.reset(); this.onMatch(rec);
   }
 }
@@ -367,6 +354,28 @@ export function buildMatch(m, no, srcH, ctx = {}) {
   attachKillers(rec.own_deaths, m.kscan || []);
   if (rec.hud_layout !== 'tricolor') for (const e of rec.special) { const [a, b] = aliveAt(rec, e.ready); e.alive_at_ready = `${a}v${b}`; }
   if (rec.hud_layout !== 'tricolor') for (const e of rec.own_kills) { const [a, b] = aliveAt(rec, e.start - 1.0); e.alive_before = `${a}v${b}`; }
+  return rec;
+}
+/** D139: ルールが決まった試合の「のこり」の推移・持ち主（tower_series）と、見直し用の行（tower_rows）を作る。
+ *  ルールが結果画面から読めず、あとで YOLO が埋めた試合も、ここを呼び直せば同じものができる（rows は rec._ruleRows） */
+export function ruleSeries(rec, mode, rows) {
+  const { tower = [], area = [], hoko = [] } = rows || {};
+  if (isTowerRule(mode) && tower.length) tagEvents(rec, T.series(tower));
+  else if ((isAreaRule(mode) || isAsariRule(mode)) && area.length) tagEvents(rec, areaSeries(area, 5, { holder: isAreaRule(mode) }));
+  else if (isHokoRule(mode) && hoko.length) tagEvents(rec, hokoSeries(hoko));
+  if (isTowerRule(mode)) {
+    rec.tower_rows = tower.map(r => ({ t: r.t, own: r.own, enemy: r.enemy, g: r.grid ? 1 : 0, o: r.marker ? r.marker.owner[0] : null }));
+    rec.tower_raw = tower.length;
+  } else if (isAreaRule(mode) || isAsariRule(mode)) {
+    rec.tower_rows = area.map(r => ({ t: r.t, own: r.own, enemy: r.enemy, g: 1, o: isAreaRule(mode) && r.marker ? r.marker.owner[0] : null }));
+    rec.tower_raw = area.length;
+  } else if (isHokoRule(mode)) {
+    rec.tower_rows = hoko.map(r => ({ t: r.t, own: r.own, enemy: r.enemy, g: 1, o: r.marker ? r.marker.owner[0] : null }));
+    rec.tower_raw = hoko.length;
+  } else {
+    rec.tower_rows = [];
+    rec.tower_raw = 0;
+  }
   return rec;
 }
 export function tagEvents(m, S) {

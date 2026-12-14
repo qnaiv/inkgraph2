@@ -55,6 +55,13 @@ check(isHokoRule('ガチホコバトル') && !isHokoRule('ガチエリア') && !
   const FIX = { 'mahiA_t280_header.jpg': 'enemy', 'mahiA_t286_header.jpg': 'none', 'mahiA_t287_header.jpg': 'none' };
   const bad = []; for (const m of holderFrames('hoko_holder')) { const want = FIX[m.file] || m.holder, b = hokoIcon(m.fr, m.th), got = b ? (b.owner === 'neutral' ? 'none' : b.owner) : null; if (got !== want) bad.push(`${m.file} ${want}→${got}`); }
   check(bad.length === 0, '(16) ホコの印で、持っているチーム（自・相手・誰も）が 16 枚とも分かる', bad.join(', '));
+  // D139: 背景の自チームのインクに白いものが重なった所（輪の片側にしか色が無い）を、持っている印と読まない。録画の確認で、自チームが黄色の試合に誰も持っていない秒を自チームと読んでいた
+  const n0 = holderFrames('hoko_holder').find(m => m.file === 'mahiA_t100_header.jpg'), fr = n0.fr, d = fr.data;
+  const put = (x, y, rgb) => { const o = (y * 1280 + x) * 4; d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; };
+  for (let y = -14; y <= 14; y++) for (let x = -14; x <= 14; x++) { const r = Math.hypot(x, y); if (r < 6) put(880 + x, 103 + y, [250, 250, 250]); else put(880 + x, 103 + y, r >= 9 && r < 13.5 && x < -0.6 * Math.abs(y) ? [235, 215, 25] : [60, 60, 60]); }
+  for (let y = -16; y <= 16; y++) for (let x = -2; x <= 16; x++) if (Math.hypot(x, y) >= 13.5) put(880 + x, 103 + y, [60, 60, 60]);
+  const fake = hokoIcon(fr, n0.th);
+  check(fake && fake.owner === 'neutral', '(16b) 輪の片側だけ自チームの色の所は、持っている印にしない', JSON.stringify(fake));
 }
 // (17) D131: 秒ごとの持っているチーム。印が 1 秒だけ違っても前後で直し、見えない秒は 2 秒まで前の値を保つ。片方だけのこりが減っていれば、そちらを信じる
 {
@@ -64,5 +71,9 @@ check(isHokoRule('ガチホコバトル') && !isHokoRule('ガチエリア') && !
   check(S === 'ooooooooonnn', '(17a) 1 秒だけの違い（3 秒目の相手）は前後で直す。見えない秒は 2 秒まで保ち、その先は次の印', S);
   const r2 = [0, 1, 2, 3, 4, 5, 6].map(t => ({ t, own: [null, 90, 90, 88, 86, 84, 84][t], enemy: null, grid: true, marker: mkr('enemy') }));
   check(hokoSeries(r2).slice(2, 5).every(s => s.owner === 'own'), '(17b) 印が相手でも、自分ののこりだけが減っていれば自チーム', hokoSeries(r2).map(s => s.owner[0]).join(''));
+  // D139: 前後の印の多くが「誰も持っていない」なら、のこりが減っていても印を信じる。減りは、その秒の前後の読み（1.5 秒以内）だけを見る
+  const r3 = [0, 1, 2, 3, 4, 5, 6, 7].map(t => ({ t, own: [90, 88, 86, 86, 86, 86, 86, 86][t], enemy: null, grid: true, marker: mkr(['own', 'own', 'own', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral'][t]) }));
+  const S3 = hokoSeries(r3).map(s => s.owner[0]).join('');
+  check(S3 === 'ooonnnnn', '(17c) 誰も持っていない印が続けば、少し前にのこりが減っていても「誰も」', S3);
 }
 console.log(fails ? `\n${fails} check(s) FAILED` : '\nALL PASSED'); process.exit(fails ? 1 : 0);
