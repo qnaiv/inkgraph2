@@ -265,7 +265,7 @@ const TOOLS = [
   },
   {
     name: 'get_analysis',
-    description: '試合の検出の根拠を返す: ルール/マッチタイプをどう決めたか（ソフトの読み・出どころ・YOLO との食い違い mode_guess/yolo_disagree）、タイマーの位置 hud_layout（トリカラは tricolor）、「のこり」が読めた割合 count_evidence、カウントの推移、デス/キル（from〜to の秒で絞れる）。ルールの誤判定やカウントの読み違いを調べるときに使う。sendou.ink の Scanner で読んだ試合（reading:"scanner"、D142）は、ヤグラ・ホコ・エリアを持っているチームの区間 holder、味方・相手がやられた時刻 lamp_deaths、スペシャルを溜めていた区間、8 人のブキ・K/D、デスごとの倒した相手も返す。',
+    description: '試合の検出の根拠を返す: ルール/マッチタイプをどう決めたか（ソフトの読み・出どころ・YOLO との食い違い mode_guess/yolo_disagree）、タイマーの位置 hud_layout（トリカラは tricolor）、「のこり」が読めた割合 count_evidence、カウントの推移、デス/キル（from〜to の秒で絞れる）。ルールの誤判定やカウントの読み違いを調べるときに使う。sendou.ink の Scanner で読んだ試合（reading:"scanner"、D142）は、ヤグラ・ホコ・エリアを持っているチームの区間 holder、味方・相手がやられた時刻 lamp_deaths、スペシャルを溜めていた区間、8 人のブキ・K/D・ギアパワー（abilities、sendou.ink の略号）、デスごとの倒した相手、倒した相手の名前 kill_log、8 人のスペシャルが溜まっていた区間 lamp_specials、ペナルティ penalty_series、最終カウント final_score（ノックアウトは 100 対 0 になり、負けた側の進みは count_series を見る）も返す。',
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, from: { type: 'number', description: 'バトル開始からの秒（始め）' }, to: { type: 'number', description: 'バトル開始からの秒（終わり）' }, reading: { type: 'string', enum: ['scanner', 'inkgraph'], description: 'どちらの読みを返すか。省くと、Scanner で読んだ試合は Scanner の読み（D142）' } }, required: ['id'], additionalProperties: false }
   },
   {
@@ -354,7 +354,7 @@ async function callTool(name, args = {}) {
       if (r.reading === 'scanner') {
         out.lamp_deaths_columns = ['バトル開始からの秒', '結果画面の並びの位置（0 から）', '名前'];
         out.special_intervals = (r.special_intervals || []).filter(x => x.end >= from && x.ready <= to);
-        out.players = r.players; out.weapon = r.weapon;
+        out.players = r.players; out.weapon = r.weapon; out.final_score = r.final_score ?? null; out.penalty_series = (r.penalty_series || []).filter(x => inRange(x[0], from, to)); out.kill_log = (r.kill_log || []).filter(x => inRange(x[0], from, to)); out.lamp_specials = r.lamp_specials ?? null;
         out.inkgraph_differs = r.inkgraph_reading ? r.inkgraph_reading.differs : null;
         out.note = 'reading:"scanner" は sendou.ink の Scanner の読み。deaths[].killed_by は「復活まで」の画面に出た倒した相手。InkGraph の元の読みは reading:"inkgraph" で見られる';
       }

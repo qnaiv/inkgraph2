@@ -112,6 +112,9 @@ export function readingOf(sm, opts = {}) {
   // 自分のキル（キルログに出た自分の「たおした!」）
   const killsAbs = ((sm.kills) || []).map(k => k.t).sort((a, b) => a - b);
 
+  // 倒した相手の名前（キルログの表示）。kills と同じ順・同じ時刻
+  const kill_log = ((sm.kills) || []).slice().sort((a, b) => a.t - b.t).map(k => [rel(k.t), k.name || null]);
+
   // スペシャル: 自分のランプが光っていた区間。終わりにやられていたら lost_on_death、試合の終わりまで光っていたら unused_at_end、それ以外は activated
   const spRuns = pov && st.length ? runsOf(st, s => flag(s, 'special', own, pov.index)) : [];
   const special_intervals = spRuns.map(([a, b, how]) => {
@@ -174,8 +177,17 @@ export function readingOf(sm, opts = {}) {
     lamp_deaths = { ally: pick(own, pov ? pov.index : -1), enemy: pick(foe, -1) };
   }
 
+  // 8 人それぞれの、スペシャルが溜まっていた区間 [開始秒, 終了秒]
+  const lamp_specials = st.length ? Object.fromEntries([['ally', own], ['enemy', foe]].map(([k, team]) => [k, Array.from({ length: rowsOf(team) }, (_, row) => ({ row, name: nameOf(team, row), intervals: runsOf(st, s => flag(s, 'special', team, row)).map(([a, b]) => [rel(a), rel(b)]) }))])) : null;
+
+  // ペナルティ [秒, 自チーム, 相手]（どちらかが読めた時刻だけ。読めない側は null）
+  const pen = (s, team) => (s.penalty && Number.isFinite(s.penalty[team]) ? s.penalty[team] : null);
+  const penalty_series = ob.filter(s => pen(s, own) !== null || pen(s, foe) !== null).map(s => [rel(s.t), pen(s, own), pen(s, foe)]);
+  // 結果画面の最終カウント（進んだ量）
+  const final_score = pov && Array.isArray(sm.matchScores) && sm.matchScores.length === 2 ? { own: sm.matchScores[own] ?? null, enemy: sm.matchScores[foe] ?? null } : null;
+
   // ---- 結果画面の 8 人 ----
-  const players = teams.map((tm, i) => (tm.players || []).map((p, row) => ({ team: i === own ? 'own' : 'enemy', row, me: !!(pov && i === own && row === pov.index), name: p.name || null, weapon: weaponName(p.weaponId), weapon_id: Number.isInteger(p.weaponId) ? p.weaponId : null, paint: p.paint ?? null, ka: p.ka ?? null, d: p.d ?? null, s: p.s ?? null }))).flat();
+  const players = teams.map((tm, i) => (tm.players || []).map((p, row) => ({ team: i === own ? 'own' : 'enemy', row, me: !!(pov && i === own && row === pov.index), name: p.name || null, weapon: weaponName(p.weaponId), weapon_id: Number.isInteger(p.weaponId) ? p.weaponId : null, abilities: p.abilities || null, paint: p.paint ?? null, ka: p.ka ?? null, d: p.d ?? null, s: p.s ?? null }))).flat();
 
   const deaths = deathTimes.map(rel);
   const bsp = Number.isFinite(opts.battle_start_pos) ? opts.battle_start_pos : null;
@@ -190,6 +202,7 @@ export function readingOf(sm, opts = {}) {
     special_intervals,
     first_death: deaths.length ? deaths[0] : null,
     count_series, holder, lamp_deaths, players,
+    kill_log, lamp_specials, penalty_series, final_score,
     diag: {
       source: 'scanner', reading_version: READING_VERSION,
       pov_known: !!pov, deaths_source, unknown_special_ends: special.unknown,
@@ -226,6 +239,7 @@ export function overlayRecord(rec, side) {
   for (const k of OVERLAY_KEYS) { if (rd[k] === undefined || rd[k] === null) continue; before[k] = rec[k] ?? null; out[k] = rd[k]; }
   out.reading = 'scanner';
   out.players = rd.players || null; out.special_intervals = rd.special_intervals || null; out.weapon = rd.weapon || null; out.specials_result = rd.specials_result ?? null;
+  for (const k of ['kill_log', 'lamp_specials', 'penalty_series', 'final_score']) out[k] = rd[k] ?? null;
   out.diag = { ...(rec.diag || {}), scanner: rd.diag, scanner_scanned_at: side.scanned_at || null, scanner_read_by: side.read_by || 'recording', scanner_commit: side.sendou_commit || null };
   out.inkgraph_reading = { ...before, differs: compareWithRecord(rec, rd) };
   return out;

@@ -31,7 +31,7 @@ function countSeries(m, b0) {
 }
 
 /** D143: 試合中に Scanner が読んだ結果（m.scanner、session.js が付ける）→ record と同じ形の読み。MCP の get_analysis がこれで差し替える。生の読みは IndexedDB にだけ残す */
-function scannerReadingOf(m, battle_sec) {
+export function scannerReadingOf(m, battle_sec) {
   const sc = m.scanner; if (!sc || !sc.match) return null;
   try {
     const reading = readingOf(sc.match, { battle_start_pos: Number.isFinite(sc.battle_start) ? sc.battle_start : (m.battle ? m.battle[0] : undefined), battle_sec, deathEvents: sc.deaths || [] });
