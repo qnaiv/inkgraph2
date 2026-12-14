@@ -354,9 +354,9 @@ async function callTool(name, args = {}) {
       if (r.reading === 'scanner') {
         out.lamp_deaths_columns = ['バトル開始からの秒', '結果画面の並びの位置（0 から）', '名前'];
         out.special_intervals = (r.special_intervals || []).filter(x => x.end >= from && x.ready <= to);
-        out.players = r.players; out.weapon = r.weapon; out.final_score = r.final_score ?? null; out.penalty_series = (r.penalty_series || []).filter(x => inRange(x[0], from, to)); out.kill_log = (r.kill_log || []).filter(x => inRange(x[0], from, to)); out.lamp_specials = r.lamp_specials ?? null;
+        out.players = r.players; out.weapon = r.weapon; out.reconciliation = r.reconciliation ?? null; out.final_score = r.final_score ?? null; out.penalty_series = (r.penalty_series || []).filter(x => inRange(x[0], from, to)); out.kill_log = (r.kill_log || []).filter(x => inRange(x[0], from, to)); out.lamp_specials = r.lamp_specials ?? null;
         out.inkgraph_differs = r.inkgraph_reading ? r.inkgraph_reading.differs : null;
-        out.note = 'reading:"scanner" は sendou.ink の Scanner の読み。deaths[].killed_by は「復活まで」の画面に出た倒した相手。InkGraph の元の読みは reading:"inkgraph" で見られる';
+        out.note = 'reading:"scanner" は sendou.ink の Scanner の読み。deaths[].killed_by は「復活まで」の画面に出た倒した相手。デス・キル・スペシャルは InkGraph の検知と突き合わせ、結果画面の回数に合わせて組み立てたもの（reconciliation に内訳。from は both / inkgraph / scanner）。InkGraph の元の読みは reading:"inkgraph" で見られる';
       }
       return text(pretty(out));
     }

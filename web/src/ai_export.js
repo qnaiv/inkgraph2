@@ -59,6 +59,9 @@ export function toRecord(m) {
     ka: typeof r.ka === 'number' ? r.ka : null, deaths_result: typeof r.deaths === 'number' ? r.deaths : null,
     deaths, death_ctx, kills,
     special: { ready: sp.readyCount, lost: sp.lost, activated: sp.activated },
+    // D146: Scanner の読みと突き合わせるための、InkGraph のスペシャルの区間と、結果画面の発動回数
+    special_marks: (m.special || []).map(e => ({ ready: rel(e.ready), end: rel(e.end), outcome: e.outcome })),
+    specials_result: typeof r.specials === 'number' ? r.specials : null,
     first_death: deaths.length ? deaths[0] : null,
     tags,
     video: m.recording && m.recording.path ? { path: m.recording.path, file: m.recording.file || null, t0: Number.isFinite(m.recording.t0) ? m.recording.t0 : null, battle_start_pos: Number.isFinite(m.recording.t0) ? r1(b0 - m.recording.t0) : null, bytes: m.recording.bytes || null } : null,

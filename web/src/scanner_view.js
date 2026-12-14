@@ -1,12 +1,14 @@
 // D145: 同梱 Scanner が読んだ情報を画面に全部出す（試合一覧・試合の詳細・ライブの「この試合」で同じ部品を使う）。表示だけで、試合のデータは変えない。
 import { DEATH_TAGS, mss } from './analysis.js';
-import { scannerReadingOf } from './ai_export.js';
+import { scannerReadingOf, toRecord } from './ai_export.js';
+import { reconcile } from './scanner_reading.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const v = x => (x === null || x === undefined ? '—' : esc(x));
 const RES = { WIN: '勝ち', LOSE: '負け' };
 const MATCH_TYPE = { x: 'Xマッチ', bankara_challenge: 'バンカラ（チャレンジ）', bankara_open: 'バンカラ（オープン）', regular: 'レギュラー', private: 'プライベート', other: 'イベント', fest_open: 'フェス（オープン）', fest_challenge: 'フェス（チャレンジ）', fest_tricolor: 'トリカラ' };
 const OUTCOME = { activated: '発動', lost_on_death: '使う前にやられた', unused_at_end: '使わずに終了', unknown: '不明' };
+const FROM = { both: '両方', inkgraph: 'InkGraph だけ', scanner: 'Scanner だけ' };
 const OWNER = { own: '自チーム', enemy: '相手', none: 'なし' };
 
 /** m.scanner → 読み（record と同じ形）。読みが無ければ null */
@@ -48,12 +50,26 @@ export function scannerPanelHTML(m) {
       (p.abilities || []).map(gear => `<span style="display:inline-block;margin-right:8px;white-space:nowrap">${gear.map((a, i) => icon('abilities', a, a, i ? 16 : 22)).join('')}</span>`).join('') || '—'
     ]), '読めませんでした'))).join('');
 
-  const deaths = table(['時刻', '人数', '局面', '倒した相手', '相手のブキ', '状況'], (r.death_ctx || []).map(d => {
+  // D146: デス・キル・スペシャルは、InkGraph の検知と突き合わせて 1 本のタイムラインにする
+  const mg = reconcile(toRecord(m), r);
+  const check = (label, x, note) => {
+    const ok = x.answer !== null && !x.missing && !x.over && !x.unsure;
+    const ans = x.answer === null ? '答えなし' : `結果画面 ${x.answer}${note || ''}`;
+    return `<div>${label}: ${ans} ／ InkGraph ${x.inkgraph}・Scanner ${x.scanner} → <b>${x.merged}</b> ${x.answer === null ? '' : ok || (note && !x.over) ? '✓' : `⚠${x.missing ? ` ${x.missing} 件はどちらも見つけていません` : x.unsure ? ' どれが正しいか決められません' : ' 多すぎます'}`}</div>`;
+  };
+  const checks = mg.summary.human_fixed
+    ? '<div class="muted">人が直した試合なので、直した後の内容を使っています。</div>'
+    : check('デス', mg.summary.deaths) + check('キル', mg.summary.kills, '（K+A。上限）') + check('スペシャル発動', mg.summary.specials);
+  const rows = [];
+  for (const d of mg.death_ctx) {
     const k = d.killed_by || {}, dir = { MAIN: 'main-weapons', SUB: 'sub-weapons', SPECIAL: 'special-weapons' }[k.weapon_type];
-    return [mss(d.t), v(d.alive), v(d.phase), v(k.name), `${dir ? icon(dir, k.weapon_id, k.weapon || '') : ''} ${v(k.weapon)}`, d.tags.map(t => esc(DEATH_TAGS[t] || t)).join('、')];
-  }));
-  const kills = table(['時刻', '倒した相手'], (r.kill_log || []).map(([t, name]) => [mss(t), v(name)]));
-  const specials = table(['溜まった', '終わり', '結果'], (r.special_intervals || []).map(i => [mss(i.ready), mss(i.end), OUTCOME[i.outcome] || esc(i.outcome)]));
+    const who = k.name || k.weapon ? `${v(k.name)} の ${dir ? icon(dir, k.weapon_id, k.weapon || '') : ''} ${v(k.weapon)}` : '';
+    rows.push([d.t, '<b style="color:var(--death)">× デス</b>', [d.alive, d.phase, who, d.tags.map(t => esc(DEATH_TAGS[t] || t)).join('、')].filter(Boolean).join(' ・ '), d.from]);
+  }
+  for (const [t, name, from] of mg.kill_log) rows.push([t, '<b style="color:var(--kill)">★ キル</b>', name ? esc(name) : '', from]);
+  for (const i of mg.special_intervals) rows.push([i.end, `<b style="color:var(--special)">${i.outcome === 'activated' ? '◆ スペシャル発動' : '◇ スペシャル'}</b>`, `${i.outcome === 'activated' ? '' : `${OUTCOME[i.outcome] || esc(i.outcome)} ・ `}${mss(i.ready)} に溜まった`, i.from]);
+  rows.sort((a, b) => a[0] - b[0]);
+  const timeline = `${checks}${table(['時刻', '出来事', 'くわしく', '検知'], rows.map(([t, what, detail, from]) => [mss(t), what, detail, FROM[from] || '']))}`;
 
   const teamKey = { own: 'ally', enemy: 'enemy' };
   const perPlayer = ['own', 'enemy'].map(team => {
@@ -70,9 +86,7 @@ export function scannerPanelHTML(m) {
     <div style="font-size:var(--fs-sm,14px);font-weight:var(--fw-bold)">🔎 ${head || 'Scanner の読み'}</div>
     ${mine ? `<div>${mine}${finalText(r.final_score)}</div>` : '<div class="muted">結果画面を読めなかったので、勝敗・成績と、どちらが自チームかは分かりません。下の「自分」の項目は限られます。</div>'}
     ${players}
-    ${section('自分のデス', deaths)}
-    ${section('自分のキル', kills)}
-    ${section('自分のスペシャル', specials)}
+    ${section('自分のタイムライン（結果画面と答え合わせ）', timeline)}
     ${section('カウントの推移', countChart(r.count_series, r.holder))}
     <details style="margin-top:var(--sp-3)"><summary>8 人の動き・持っていたチーム・ペナルティ</summary>
       ${perPlayer}

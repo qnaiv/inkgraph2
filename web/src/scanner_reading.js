@@ -231,6 +231,97 @@ export function compareWithRecord(rec, rd) {
   return out;
 }
 
+// ---- D146: InkGraph の検知と Scanner の読みの突き合わせ ----
+// 結果画面の回数を答えにして、両方の出来事を時刻で突き合わせ、回数に合うほうを採る。時刻はバトル開始（試合時計）からの秒にそろえる。
+const SAME_SEC = 4;          // これより近いデス・キルは同じ出来事
+const SPECIAL_PAD_SEC = 5;   // スペシャルの区間がこれだけ離れていても同じとみなす
+
+/** 2 つの並びを、近い順に 1 対 1 で組にする。score が null の組は作らない */
+function pairUp(a, b, score) {
+  const cands = [];
+  a.forEach((x, i) => b.forEach((y, j) => { const s = score(x, y); if (s !== null) cands.push([s, i, j]); }));
+  cands.sort((p, q) => p[0] - q[0]);
+  const ua = new Set(), ub = new Set(), pairs = [];
+  for (const [, i, j] of cands) if (!ua.has(i) && !ub.has(j)) { ua.add(i); ub.add(j); pairs.push([a[i], b[j]]); }
+  return { pairs, onlyA: a.filter((_, i) => !ua.has(i)), onlyB: b.filter((_, j) => !ub.has(j)) };
+}
+
+/** 時刻の並び（InkGraph・Scanner）と答えの回数 n（無ければ null）から、採る出来事を決める。atMost は n が上限（キルは K+A まで） */
+function mergeTimes(ink, sc, n, atMost = false) {
+  const { pairs, onlyA, onlyB } = pairUp(ink, sc, (x, y) => (Math.abs(x - y) <= SAME_SEC ? Math.abs(x - y) : null));
+  const both = pairs.map(([x, y]) => ({ t: y, ink: x, from: 'both' }));
+  const a = onlyA.map(t => ({ t, ink: t, from: 'inkgraph' })), b = onlyB.map(t => ({ t, from: 'scanner' }));
+  let extra = a.concat(b), unsure = false;
+  const need = n === null ? extra.length : Math.max(0, n - both.length);
+  if (extra.length > need) {
+    if (need === 0) extra = [];
+    else if (ink.length === n) extra = a;
+    else if (sc.length === n) extra = b;
+    else { extra = b.concat(a).slice(0, need); unsure = true; } // どちらの回数も合わない。どれが正しいかは決められない
+  }
+  const events = both.concat(extra).sort((x, y) => x.t - y.t);
+  return { events, summary: { answer: n, inkgraph: ink.length, scanner: sc.length, merged: events.length, missing: n === null || atMost ? 0 : Math.max(0, n - events.length), over: n === null ? 0 : Math.max(0, events.length - n), unsure } };
+}
+
+/** スペシャルの区間。答え n は結果画面の発動回数。どちらかが「発動」と言う区間を、回数が足りないぶんだけ発動にする */
+function mergeSpecials(ink, sc, n) {
+  const { pairs, onlyA, onlyB } = pairUp(ink, sc, (x, y) => (x.ready - SPECIAL_PAD_SEC <= y.end && y.ready - SPECIAL_PAD_SEC <= x.end ? Math.abs(x.end - y.end) : null));
+  const act = i => i.outcome === 'activated';
+  const item = (i, from, outcome) => ({ ready: i.ready, end: i.end, outcome, activated_at: outcome === 'activated' ? i.end : null, from });
+  const out = [], disputed = [];
+  for (const [x, y] of pairs) {
+    if (act(x) === act(y)) out.push(item(y, 'both', y.outcome));
+    else disputed.push([x, y]);
+  }
+  let count = out.filter(act).length;
+  for (const [x, y] of disputed) {
+    const yes = act(x) ? x : y, no = act(x) ? y : x;
+    if (n === null || count < n) { out.push(item(yes, act(x) ? 'inkgraph' : 'scanner', 'activated')); count++; }
+    else out.push(item(no, act(x) ? 'scanner' : 'inkgraph', no.outcome));
+  }
+  const singles = onlyA.map(i => [i, 'inkgraph']).concat(onlyB.map(i => [i, 'scanner']));
+  const inkFits = ink.filter(act).length === n;
+  singles.sort((p, q) => (inkFits ? (p[1] === 'inkgraph' ? 0 : 1) - (q[1] === 'inkgraph' ? 0 : 1) : (p[1] === 'scanner' ? 0 : 1) - (q[1] === 'scanner' ? 0 : 1)));
+  for (const [i, from] of singles) {
+    if (!act(i)) out.push(item(i, from, i.outcome));
+    else if (n === null || count < n) { out.push(item(i, from, 'activated')); count++; } // 回数が足りていれば、片方だけの「発動」は誤検知とみなして入れない
+  }
+  out.sort((a, b) => a.ready - b.ready);
+  return { intervals: out, summary: { answer: n, inkgraph: ink.filter(act).length, scanner: sc.filter(act).length, merged: count, missing: n === null ? 0 : Math.max(0, n - count), over: n === null ? 0 : Math.max(0, count - n), unsure: false } };
+}
+
+/** record（InkGraph の検知）と Scanner の読みから、組み立てたタイムラインを返す。元のデータは変えない */
+export function reconcile(rec, rd) {
+  const diff = rd.diag && Number.isFinite(rd.diag.inkgraph_battle_start_diff) ? rd.diag.inkgraph_battle_start_diff : 0;
+  const shift = t => r1(t - diff); // InkGraph の秒 → 試合時計の秒
+  const list = a => (Array.isArray(a) ? a : []);
+  const human = rec.fix === 'done'; // 人が直し終えた試合は、InkGraph（直した後）をそのまま答えにする
+  const answer = (a, b) => (Number.isInteger(a) ? a : Number.isInteger(b) ? b : null);
+  const inkDeaths = list(rec.deaths).map(shift), inkKills = list(rec.kills).map(shift);
+
+  const d = mergeTimes(inkDeaths, human ? inkDeaths : list(rd.deaths), human ? null : answer(rec.deaths_result, rd.deaths_result));
+  const k = mergeTimes(inkKills, human ? inkKills : list(rd.kills), human ? null : answer(rec.ka, rd.ka), true);
+  const inkSp = list(rec.special_marks).map(i => ({ ready: shift(i.ready), end: shift(i.end), outcome: i.outcome }));
+  const s = mergeSpecials(inkSp, list(rd.special_intervals), answer(rec.specials_result, rd.specials_result));
+
+  const lost = s.intervals.filter(i => i.outcome === 'lost_on_death');
+  const death_ctx = d.events.map(e => {
+    const fromSc = list(rd.death_ctx).find(c => c.t === e.t);
+    const fromInk = e.ink === undefined ? null : list(rec.death_ctx).find(c => shift(c.t) === e.ink);
+    const c = fromSc || fromInk || {};
+    const tags = list(c.tags).filter(t => t !== 'sp_lost');
+    if (lost.some(i => e.t >= i.ready && e.t <= i.end + 2)) tags.unshift('sp_lost'); // 抱え落ちは、組み立てた区間で付け直す
+    return { t: e.t, alive: c.alive ?? null, man: c.man ?? null, phase: c.phase ?? null, tags, killed_by: fromSc ? fromSc.killed_by || null : null, from: e.from };
+  });
+  const kill_log = k.events.map(e => { const x = list(rd.kill_log).find(l => l[0] === e.t); return [e.t, x ? x[1] : null, e.from]; });
+  return {
+    deaths: d.events.map(e => e.t), death_ctx, kills: k.events.map(e => e.t), kill_log,
+    special_intervals: s.intervals,
+    special: { ready: s.intervals.length, lost: lost.length, activated: s.summary.merged },
+    summary: { deaths: d.summary, kills: k.summary, specials: s.summary, human_fixed: human }
+  };
+}
+
 /** record に Scanner の読みを重ねる（読み取りに当たる項目だけを置き換える。id・録画・訂正などはそのまま）。元の値は inkgraph_reading に残す */
 export const OVERLAY_KEYS = ['rule', 'stage', 'match_type', 'result', 'ka', 'deaths_result', 'deaths', 'death_ctx', 'kills', 'special', 'first_death', 'count_series', 'holder', 'lamp_deaths'];
 export function overlayRecord(rec, side) {
@@ -241,6 +332,9 @@ export function overlayRecord(rec, side) {
   out.players = rd.players || null; out.special_intervals = rd.special_intervals || null; out.weapon = rd.weapon || null; out.specials_result = rd.specials_result ?? null;
   for (const k of ['kill_log', 'lamp_specials', 'penalty_series', 'final_score']) out[k] = rd[k] ?? null;
   out.diag = { ...(rec.diag || {}), scanner: rd.diag, scanner_scanned_at: side.scanned_at || null, scanner_read_by: side.read_by || 'recording', scanner_commit: side.sendou_commit || null };
+  // D146: デス・キル・スペシャルは、両方を突き合わせて組み立てたものにする
+  const mg = reconcile(rec, rd);
+  Object.assign(out, { deaths: mg.deaths, death_ctx: mg.death_ctx, kills: mg.kills, kill_log: mg.kill_log, special_intervals: mg.special_intervals, special: mg.special, first_death: mg.deaths.length ? mg.deaths[0] : null, reconciliation: mg.summary });
   out.inkgraph_reading = { ...before, differs: compareWithRecord(rec, rd) };
   return out;
 }
