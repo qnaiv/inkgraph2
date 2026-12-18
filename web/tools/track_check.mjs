@@ -76,5 +76,24 @@ check(g.cols >= 1 && g.cols <= 26 && g.rows >= 1 && G.cellLabel(0, 0) === 'A1', 
 const out = G.renderGrid(img, g);
 check(out.width === g.cols * g.cell + 60 && out.height === g.rows * g.cell + 60, '升目入りの画像は升目の範囲に名前の余白をつけた大きさ');
 
+console.log('--- 8) リスポーン地点 ---');
+const frame = (rings) => {
+  const W2 = 1920, H2 = 1080, d = Buffer.alloc(W2 * H2 * 4);
+  for (let i = 0; i < d.length; i += 4) { d[i] = d[i + 1] = d[i + 2] = 30; d[i + 3] = 255; }
+  for (let y = 200; y < 880; y++) for (let x = 500; x < 1420; x++) { const i = (y * W2 + x) * 4, st = ((x >> 3) + (y >> 3)) % 2; d[i] = d[i + 1] = d[i + 2] = st ? 220 : 60; }
+  for (const [cx, cy, rgb] of rings) for (let y = cy - 24; y <= cy + 24; y++) for (let x = cx - 24; x <= cx + 24; x++) { const r = Math.hypot(x - cx, y - cy); if (r > 16 && r < 24) { const i = (y * W2 + x) * 4; d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; } }
+  return { width: W2, height: H2, data: d };
+};
+const Y = [230, 220, 40], B = [80, 60, 200];
+const both = G.analyzeMap(frame([[560, 900, Y], [1360, 150, B]]));
+check(both.spawns.estimated === null && Math.abs(both.spawns.yellow.x - 560) < 8 && Math.abs(both.spawns.blue.y - 150) < 8, '対称な黄色と青紫の組を見つける', JSON.stringify(both.spawns));
+check(both.grid.y0 <= 150 - 20 && both.grid.y0 + both.grid.rows * both.grid.cell >= 900 + 20, '升目はリスポーン地点が入るように広げる（地図の外枠の外にあっても）', JSON.stringify(both.grid));
+const one = G.analyzeMap(frame([[560, 900, Y]]));
+check(one.spawns.estimated === 'blue' && Math.abs(one.spawns.blue.x - 1360) < 8 && Math.abs(one.spawns.blue.y - 150) < 8, '片方しか無ければ、もう片方は点対称の位置と見なす', JSON.stringify(one.spawns));
+const marked = G.renderGrid(frame([]), both.grid, { spawns: both.spawns });
+const mp = (y, x) => marked.data.slice(((y) * marked.width + x) * 4, ((y) * marked.width + x) * 4 + 3);
+const px = both.spawns.yellow.x - both.grid.x0 + 30 + 27, py = both.spawns.yellow.y - both.grid.y0 + 30;
+check(eq([...mp(py, px)], [0, 230, 255]), '升目の画像に見つけたリスポーン地点の印を描く');
+
 console.log(fails ? `\n${fails} 件失敗` : '\nすべて PASS');
 process.exit(fails ? 1 : 0);

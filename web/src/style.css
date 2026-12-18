@@ -1106,6 +1106,14 @@ button, input, select {
   grid-column: 1 / -1;
 }
 
+.detail-tl-group {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  min-width: 0;
+}
+
 .detail-events-card {
   min-width: 0;
 }
@@ -2277,7 +2285,8 @@ tr.added td {
   grid-template-areas: "rec evt rv" "tl tl tl";
 }
 .detail-body.has-rec #rec-top-card { grid-area: rec; }
-.detail-body.has-rec > .detail-timeline-card:not(#rec-top-card) { grid-area: tl; }
+/* D147: タイムライン・Scanner の読み・移動は 1 つの縦の束にして、同じ場所（tl）に重ならないようにする */
+.detail-body.has-rec > .detail-tl-group { grid-area: tl; }
 .detail-body.has-rec .detail-events-card { grid-area: evt; position: relative; overflow: hidden; min-height: 0; padding: 0; }
 .detail-body.has-rec .evt-scroll { display: block; position: absolute; inset: 0; overflow: auto; padding: var(--sp-4); }
 .detail-body.has-rec .review-panel { grid-area: rv; position: relative; top: auto; width: auto; min-height: 0; overflow: hidden; }

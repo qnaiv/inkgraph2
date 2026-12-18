@@ -118,7 +118,8 @@ function text(img, s, x, y, scale, rgb) {
 const textWidth = (s, scale) => s.length * 6 * scale - scale;
 
 /** 地図（1920x1080 の RGBA）を升目の範囲で切り出し、周りに名前の余白をつけて、線と名前を描いた画像を返す */
-export function renderGrid(img, grid, { margin = 30, scale = 2 } = {}) {
+export function renderGrid(img, grid, opts = {}) {
+  const { margin = 30, scale = 2 } = opts;
   const { x0, y0, cell, cols, rows } = grid, mw = cols * cell, mh = rows * cell;
   const W = mw + margin * 2, H = mh + margin * 2, out = { width: W, height: H, data: new Uint8Array(W * H * 4) };
   out.data.fill(24); for (let i = 3; i < out.data.length; i += 4) out.data[i] = 255;
@@ -133,13 +134,43 @@ export function renderGrid(img, grid, { margin = 30, scale = 2 } = {}) {
   // 名前: 上下に列の文字、左右に行の数字
   for (let c = 0; c < cols; c++) { const s = LETTERS[c], x = margin + c * cell + Math.round((cell - textWidth(s, scale)) / 2); text(out, s, x, Math.round((margin - 7 * scale) / 2), scale, [255, 255, 255]); text(out, s, x, margin + mh + Math.round((margin - 7 * scale) / 2), scale, [255, 255, 255]); }
   for (let r = 0; r < rows; r++) { const s = String(r + 1), y = margin + r * cell + Math.round((cell - 7 * scale) / 2); text(out, s, Math.round((margin - textWidth(s, scale)) / 2), y, scale, [255, 255, 255]); text(out, s, margin + mw + Math.round((margin - textWidth(s, scale)) / 2), y, scale, [255, 255, 255]); }
+  // 見つけたリスポーン地点に印（水色の輪と Y／B）。Claude が地図の輪と重なっているか確かめられるように
+  for (const [p, label] of [[opts.spawns && opts.spawns.yellow, 'Y'], [opts.spawns && opts.spawns.blue, 'B']]) {
+    if (!p) continue;
+    const cx = p.x - x0 + margin, cy = p.y - y0 + margin;
+    for (let a = 0; a < 360; a += 0.5) for (const r of [26, 27, 28]) put(out, Math.round(cx + r * Math.cos(a * Math.PI / 180)), Math.round(cy + r * Math.sin(a * Math.PI / 180)), [0, 230, 255]);
+    text(out, label, cx + 30, cy - 30, scale + 1, [0, 230, 255]);
+  }
   return out;
 }
 
 // ---- リスポーン地点 ----
 // MINI ではリスポーン地点が黄色（左下側）と青紫（右上側）の輪で描かれる。同じ色の印はほかにもある（ホコ台・アサリのゴールなど）ので、
-// 色ごとに 4x4 にまとめた塊を作り、地図の中心から最も遠い塊をその色のリスポーン地点とする。見つからなければ null。
-export function detectSpawns(img, bounds) {
+// 色ごとに 4x4 にまとめた塊を作る。地図は画面の左右の中心（x=960）について対称なので、2 つの中点が x=960 に近く、縦は 525 に近い組を選ぶ。
+// 地図の範囲（bounds）は端のリスポーン地点を切ってしまうことがあるので、広げた範囲で探す。片方しか無ければ、もう片方は点対称の位置と見なす（estimated）。
+export function detectSpawns(img, bounds, { margin = 160, tol = 70 } = {}) {
+  // 25 ステージのガチエリアの MINI で（23 を除く）、2 つのリスポーン地点の中点はおよそ (960, 525)（縦は 500〜550）だった
+  const CY = img.height * 525 / 1080;
+  const box = { x0: Math.max(0, bounds.x0 - margin), y0: Math.max(0, bounds.y0 - margin), x1: Math.min(img.width, bounds.x1 + margin), y1: Math.min(img.height, bounds.y1 + margin) };
+  const all = spawnBlobs(img, box), ys = all[1], bs = all[2], CX = img.width / 2;
+  let best = null;
+  for (const y of ys) for (const b of bs) {
+    const off = Math.abs((y.x + b.x) / 2 - CX), offY = Math.abs((y.y + b.y) / 2 - CY);
+    if (off > tol) continue; // 縦の中点は点対称の地図で 525 前後。左右対称の地図（例 23）は下にずれるので、ずれは減点だけにする
+    const score = off + offY - Math.hypot(y.x - b.x, y.y - b.y) * 0.05;
+    if (!best || score < best.score) best = { score, y, b };
+  }
+  const cy = CY, mirror = p => ({ x: Math.round(2 * CX - p.x), y: Math.round(2 * cy - p.y) });
+  const far = list => list.filter(p => Math.abs(p.x - CX) < CX * 0.6).sort((a, c) => c.d - a.d)[0] || null;
+  if (best) return { yellow: { x: best.y.x, y: best.y.y }, blue: { x: best.b.x, y: best.b.y }, estimated: null };
+  const y1 = far(ys), b1 = far(bs);
+  if (y1 && b1) return { yellow: { x: y1.x, y: y1.y }, blue: { x: b1.x, y: b1.y }, estimated: 'unsure' }; // 対称な組が無い（例 23 リュウグウターミナル）
+  if (y1) return { yellow: { x: y1.x, y: y1.y }, blue: mirror(y1), estimated: 'blue' };
+  if (b1) return { yellow: mirror(b1), blue: { x: b1.x, y: b1.y }, estimated: 'yellow' };
+  return { yellow: null, blue: null, estimated: null };
+}
+/** 黄色（1）と青紫（2）の塊を、地図の中心からの距離 d つきで全部返す */
+function spawnBlobs(img, bounds) {
   const { width: W, height: H, data } = img, S = 4, w = Math.floor(W / S), h = Math.floor(H / S);
   const kind = (r, g, b) => (r > 170 && g > 150 && b < 110 && r - b > 90 ? 1 : b > 150 && r < 140 && g < 120 && b - g > 70 ? 2 : 0);
   const cells = new Uint8Array(w * h);
@@ -148,7 +179,7 @@ export function detectSpawns(img, bounds) {
     for (let dy = 0; dy < S; dy++) for (let dx = 0; dx < S; dx++) { const o = ((y * S + dy) * W + x * S + dx) * 4; c[kind(data[o], data[o + 1], data[o + 2])]++; }
     cells[y * w + x] = c[1] >= 3 ? 1 : c[2] >= 3 ? 2 : 0;
   }
-  const cx = (bounds.x0 + bounds.x1) / 2, cy = (bounds.y0 + bounds.y1) / 2, best = { 1: null, 2: null }, seen = new Uint8Array(w * h);
+  const cx = (bounds.x0 + bounds.x1) / 2, cy = (bounds.y0 + bounds.y1) / 2, out = { 1: [], 2: [] }, seen = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) {
     if (!cells[i] || seen[i]) continue;
     const k = cells[i], st = [i]; seen[i] = 1; let n = 0, sx = 0, sy = 0;
@@ -162,9 +193,18 @@ export function detectSpawns(img, bounds) {
     if (n < 6) continue;
     const px = (sx / n + 0.5) * S, py = (sy / n + 0.5) * S;
     if (px < bounds.x0 || px > bounds.x1 || py < bounds.y0 || py > bounds.y1) continue;
-    const d = Math.hypot(px - cx, py - cy);
-    if (!best[k] || d > best[k].d) best[k] = { x: Math.round(px), y: Math.round(py), d, n };
+    out[k].push({ x: Math.round(px), y: Math.round(py), d: Math.hypot(px - cx, py - cy), n });
   }
-  const pick = b => (b ? { x: b.x, y: b.y } : null);
-  return { yellow: pick(best[1]), blue: pick(best[2]) };
+  return out;
+}
+
+/** 地図の範囲・升目・リスポーン地点をまとめて求める。升目はリスポーン地点が入るように範囲を広げてから当てる */
+export const MAP_META_VERSION = 2;
+export function analyzeMap(img, opts = {}) {
+  const b0 = mapBounds(img), spawns = detectSpawns(img, b0), bounds = { ...b0 }, pad = 64;
+  for (const p of [spawns.yellow, spawns.blue]) if (p) {
+    bounds.x0 = Math.max(0, Math.min(bounds.x0, p.x - pad)); bounds.y0 = Math.max(0, Math.min(bounds.y0, p.y - pad));
+    bounds.x1 = Math.min(img.width, Math.max(bounds.x1, p.x + pad)); bounds.y1 = Math.min(img.height, Math.max(bounds.y1, p.y + pad));
+  }
+  return { bounds, grid: gridFor(bounds, opts), spawns };
 }

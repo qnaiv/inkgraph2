@@ -1720,6 +1720,7 @@ PAGES.match = async () => {
 
     <div class="detail-body ${reviewMode ? 'review-on' : ''}" id="detail-body">
       <div class="card detail-timeline-card" id="rec-top-card" style="display:none"><div class="card-title">録画</div><div id="rec-top-slot"></div></div>
+      <div class="detail-tl-group">
       <div class="card detail-timeline-card">
         <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>タイムライン</span>${m.remote || !m.cands ? '' : '<label class="muted" style="font-size:var(--fs-xs);font-weight:400;display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" id="cand-tl"> 補正候補を表示</label>'}</div>
         <div id="tl"></div>
@@ -1727,6 +1728,7 @@ PAGES.match = async () => {
 
       ${m.scanner && m.scanner.match ? `<div class="card detail-timeline-card" id="scanner-card"><div class="card-title">Scanner の読み</div>${scannerPanelHTML(m)}</div>` : ''}
       ${window.inkgraphDesktop && window.inkgraphDesktop.trackRead && !m.remote ? '<div class="card detail-timeline-card" id="track-card"><div class="card-title">移動（マップ上の動き）</div><div id="track-slot" class="muted" style="font-size:var(--fs-xs)">読み込み中…</div></div>' : ''}
+      </div>
 
       <div class="card detail-events-card">
         <div class="evt-scroll">
