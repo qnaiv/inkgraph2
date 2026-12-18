@@ -1,4 +1,4 @@
-// InkGraph AI 連携: MCP サーバー（stdio・依存ゼロ）。アプリが書き出した records.json を読み、Claude / Gemini CLI などに試合の要約を渡す。読み取り専用。
+// InkGraph AI 連携: MCP サーバー（stdio・依存ゼロ）。アプリが書き出した records.json を読み、Claude / Gemini CLI などに試合の要約を渡す。読み取り専用（D147: 移動の記録 ai-export/track/ と地図の置き場 ai-export/maps/ にだけ書く）。
 // b22: 録画のあるこの PC 上では、録画のパス・指定した秒のコマ（画像）・検出の根拠・人の訂正（訂正前/後）も返す。コマは同梱の ffmpeg で 1 枚ずつ取り出す（動画全体は渡さない）。
 // stdout には JSON-RPC だけを書く（ログは stderr）。
 import fs from 'node:fs';
@@ -8,10 +8,11 @@ import readline from 'node:readline';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { decodePNG, encodePNG, mapBounds, gridFor, renderGrid, detectSpawns } from './png_grid.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
-const SERVER_INFO = { name: 'inkgraph-ai', version: '0.3.0' };
+const SERVER_INFO = { name: 'inkgraph-ai', version: '0.4.0' };
 
 const exportDir = () => process.env.INKGRAPH_AI_EXPORT_DIR || path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'InkGraph', 'ai-export');
 const log = (...a) => process.stderr.write(a.join(' ') + '\n');
@@ -66,6 +67,19 @@ function loadScannerReading() { // 同時に来た呼び出しも、読み込み
   }
   return scannerPromise;
 }
+// ---- D147: 移動の記録（track.js はアプリと同じもの）----
+let trackPromise = null;
+function loadTrackMod() {
+  if (!trackPromise) {
+    trackPromise = (async () => {
+      for (const p of [path.join(HERE, 'track.js'), path.join(HERE, '..', '..', 'web', 'src', 'track.js')]) {
+        if (fs.existsSync(p)) return import(pathToFileURL(p).href);
+      }
+      throw new Error('track.js が見つかりません');
+    })();
+  }
+  return trackPromise;
+}
 const SIDE_FILE_RE = /^[0-9A-Za-z_]{1,120}\.json$/;
 const safeId = id => String(id).replace(/[^0-9A-Za-z]/g, '_'); // fix_pack.js と同じ
 function loadSidecar(id) {
@@ -104,12 +118,12 @@ function findFfmpeg() {
   for (const c of cand) if (c && fs.existsSync(c)) return c;
   return 'ffmpeg';
 }
-function runFfmpeg(args) {
+function runFfmpeg(args, timeoutMs = FRAME_TIMEOUT_MS) {
   return new Promise(resolve => {
     let p, t; const out = []; let err = '', done = false;
     const fin = v => { if (!done) { done = true; clearTimeout(t); resolve(v); } };
     try { p = spawn(findFfmpeg(), args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return resolve({ ok: false, reason: `ffmpeg を起動できません: ${e.message}` }); }
-    t = setTimeout(() => { try { p.kill(); } catch { /* ignore */ } fin({ ok: false, reason: 'ffmpeg が時間内に終わりませんでした' }); }, FRAME_TIMEOUT_MS);
+    t = setTimeout(() => { try { p.kill(); } catch { /* ignore */ } fin({ ok: false, reason: 'ffmpeg が時間内に終わりませんでした' }); }, timeoutMs);
     p.stdout.on('data', d => out.push(d)); p.stderr.on('data', d => { err += d; });
     p.on('error', e => fin({ ok: false, reason: e.code === 'ENOENT' ? 'ffmpeg が見つかりません（INKGRAPH_FFMPEG に ffmpeg.exe のパスを設定するか、InkGraph を一度起動して書き出しを更新してください）' : `ffmpeg エラー: ${e.message}` }));
     p.on('close', code => { const buf = Buffer.concat(out); fin(code === 0 && buf.length ? { ok: true, buf } : { ok: false, reason: `コマを取り出せませんでした（位置が録画の長さを超えている／壊れた録画の可能性）${err ? ': ' + err.trim().split('\n').pop() : ''}` }); });
@@ -210,6 +224,61 @@ function pickRows(md, name) {
   return out.join('\n').trim();
 }
 
+// ---- D147: ステージ地図と移動の記録 ----
+const TRACE_TIMEOUT_MS = 120000, MAX_SHEETS = 8, MAP_FETCH_TIMEOUT_MS = 20000;
+const mapsDir = () => path.join(exportDir(), 'maps');
+const trackDir = () => path.join(exportDir(), 'track');
+const writeAtomic = (file, data) => { fs.mkdirSync(path.dirname(file), { recursive: true }); const tmp = file + '.tmp'; fs.writeFileSync(tmp, data); fs.renameSync(tmp, file); };
+/** 試合（id）か、ステージ名とルール名から、地図の鍵を決める */
+async function mapTarget(args) {
+  const T = await loadTrackMod();
+  let stage = args.stage || null, rule = args.rule || null;
+  if (args.id) { const r = needRecord(args.id); stage = stage || r.stage; rule = rule || r.rule; }
+  if (!stage || !rule) throw new NoData('ステージとルールが分かりません。id を渡すか、stage と rule を渡してください');
+  const key = T.stageKey(stage, rule);
+  if (!key) throw new NoData(`「${stage}」「${rule}」の地図が見つかりません（表記は get_reference の stages に合わせてください。資料はスプラトゥーン3だけ）`);
+  return { T, stage, rule, key };
+}
+/** 地図画像（MINI）を手元に置く。無ければ sendou-ink/assets から取ってくる（リポジトリには入れない）。升目とリスポーン地点も一度だけ求めて残す */
+async function ensureMap(key, T) {
+  if (!T.MAP_KEY_RE.test(key)) throw new Error('地図の鍵が不正です');
+  const png = path.join(mapsDir(), `${key}-MINI.png`), meta = path.join(mapsDir(), `${key}.json`);
+  if (!fs.existsSync(png)) {
+    const url = T.plannerMapUrl(key), ac = new AbortController(), timer = setTimeout(() => ac.abort(), MAP_FETCH_TIMEOUT_MS);
+    let res; try { res = await fetch(url, { signal: ac.signal }); } catch (e) { throw new Error(`地図画像を取ってこられませんでした（${e.name === 'AbortError' ? '時間切れ' : e.message}）。ネットにつながっているか確かめてください: ${url}`); } finally { clearTimeout(timer); }
+    if (!res.ok) throw new Error(`地図画像を取ってこられませんでした（HTTP ${res.status}）: ${url}`);
+    const buf = Buffer.from(await res.arrayBuffer());
+    decodePNG(buf); // 壊れた画像は置かない
+    writeAtomic(png, buf);
+  }
+  let m = null; try { m = JSON.parse(fs.readFileSync(meta, 'utf8')); } catch { /* まだ無い */ }
+  const img = decodePNG(fs.readFileSync(png));
+  if (!m || !m.grid) {
+    const bounds = mapBounds(img), grid = gridFor(bounds), spawns = detectSpawns(img, bounds);
+    m = { key, bounds, grid, spawns, made: new Date().toISOString() };
+    writeAtomic(meta, JSON.stringify(m, null, 1));
+  }
+  return { ...m, img, png };
+}
+/** 升目つきの地図を JPEG で（ffmpeg が無ければ PNG で）返す */
+async function gridImage(map) {
+  const file = path.join(mapsDir(), `${map.key}-grid.png`);
+  if (!fs.existsSync(file)) writeAtomic(file, encodePNG(renderGrid(map.img, map.grid)));
+  const j = await runFfmpeg(['-v', 'error', '-i', file, '-q:v', '3', '-f', 'image2pipe', '-vcodec', 'mjpeg', '-']);
+  return j.ok ? { data: j.buf, mime: 'image/jpeg' } : { data: fs.readFileSync(file), mime: 'image/png' };
+}
+const trackFile = id => path.join(trackDir(), `${safeId(id)}.json`);
+function readTrack(id) { try { return JSON.parse(fs.readFileSync(trackFile(id), 'utf8')); } catch { return null; } }
+/** 録画の from〜to 秒を interval 秒おきに切り出し、2x2 のまとめ画像にする（JPEG が続けて出てくるので切り分ける） */
+async function traceSheets(file, pos, span, interval, width) {
+  const r = await runFfmpeg(['-v', 'error', '-ss', Math.max(0, pos).toFixed(3), '-t', span.toFixed(3), '-i', file, '-vf', `fps=1/${interval},scale=${width}:-2,tile=2x2`, '-q:v', '5', '-f', 'image2pipe', '-vcodec', 'mjpeg', '-'], TRACE_TIMEOUT_MS);
+  if (!r.ok) return r;
+  const out = [], b = r.buf; let start = -1;
+  for (let i = 0; i + 2 < b.length; i++) if (b[i] === 0xff && b[i + 1] === 0xd8 && b[i + 2] === 0xff) { if (start >= 0) out.push(b.subarray(start, i)); start = i; }
+  if (start >= 0) out.push(b.subarray(start));
+  return { ok: true, sheets: out };
+}
+
 const NOTE = '注意: enough が false の窓（試合数が少ない）は、助言の根拠にしない。quality（除外した試合・要修正のまま・注意書き）と、各値の lo/hi（95% 信頼区間）を必ず踏まえ、断言せず「傾向」として話すこと。';
 
 const TOOLS = [
@@ -286,6 +355,46 @@ const TOOLS = [
     }
   },
   {
+    name: 'get_stage_map',
+    description: 'D147 移動の記録用: ステージ地図（ゲーム内で X ボタンを押すと出る地図と同じ見え方）に升目（列 A〜、行 1〜）を引いた画像を返す。コマを見て自分のいる升目を答える型紙。黄色と青紫の輪がリスポーン地点（どちらが自チームかは試合の最初のコマで確かめる）。画像は sendou.ink の planner-maps を初回だけネットから取り、この PC に置く。id を渡すとその試合のステージ・ルールの地図。',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: '試合の id' }, stage: { type: 'string', description: 'id の代わりにステージ名' }, rule: { type: 'string', description: 'id の代わりにルール名' } }, additionalProperties: false }
+  },
+  {
+    name: 'get_trace_frames',
+    description: `D147 移動の記録用: 録画の from〜to 秒（バトル開始からの秒）を interval 秒おきに切り出し、4 コマを 2x2 に並べたまとめ画像で返す（左上→右上→左下→右下の順、各画像の前に秒を書く）。1 回に最大 ${MAX_SHEETS} 枚＝${MAX_SHEETS * 4} コマ。続きは返ってくる next_from から呼ぶ。デス・キル・スペシャルの前後は interval 1 で細かく見る。録画がこの PC に無いと使えない。`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' }, from: { type: 'number', description: 'バトル開始からの秒（始め）。既定 0' }, to: { type: 'number', description: 'バトル開始からの秒（終わり）。既定は試合の終わり' },
+        interval: { type: 'number', minimum: 0.5, maximum: 10, description: '何秒おきか。既定 2' },
+        width: { type: 'integer', minimum: 320, maximum: 960, description: '1 コマの幅。既定 640（まとめ画像は 2 倍の幅）' }
+      },
+      required: ['id'], additionalProperties: false
+    }
+  },
+  {
+    name: 'save_track',
+    description: 'D147 移動の記録を保存する（アプリの「移動」で見られ、人が点を直せる）。points は時刻順でなくてよい: {t: バトル開始からの秒, cell: get_stage_map の升目（"K12"、升目の中の位置は "K12@0.2,0.8"）, conf: 自信 0〜1（X の地図を開いて自分の印が見えた点は 1）, anchor: 根拠（map_open＝地図で見た／respawn＝復活直後／jump＝スーパージャンプ着地／landmark＝目印で特定）, note: 短いメモ}。自分の居場所が分からないコマ（やられている間・画面が隠れている）は点を入れない。seen は地図を開いたときなどに見えた相手（who:"enemy"）・味方（"ally"）の升目。own_spawn は自チームのリスポーン地点の色（既定 yellow）。前の記録で人が直した点は残る。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        points: { type: 'array', minItems: 1, maxItems: 1000, items: { type: 'object', properties: { t: { type: 'number' }, cell: { type: 'string' }, conf: { type: 'number' }, anchor: { type: 'string' }, note: { type: 'string' } }, required: ['t', 'cell'] } },
+        own_spawn: { type: 'string', enum: ['yellow', 'blue'], description: '自チームのリスポーン地点の色。既定 yellow' },
+        spawn_cells: { type: 'object', properties: { own: { type: 'string' }, enemy: { type: 'string' } }, description: '地図にリスポーン地点の輪が無いときだけ、升目で渡す' },
+        seen: { type: 'array', maxItems: 300, items: { type: 'object', properties: { t: { type: 'number' }, who: { type: 'string', enum: ['enemy', 'ally'] }, cells: { type: 'array', items: { type: 'string' } } }, required: ['t', 'cells'] } },
+        interval: { type: 'number', description: '何秒おきに見たか' },
+        append: { type: 'boolean', description: 'true で前の記録に足す（今回の点と 0.5 秒以内の前の点は今回の点に置き換わる）。既定 false は、人が直した点だけ残して今回の点で置き換える。少しずつ読んで保存するときは true' }
+      },
+      required: ['id', 'points'], additionalProperties: false
+    }
+  },
+  {
+    name: 'get_track',
+    description: 'D147 保存した移動の記録と、その要約（場所ごとの時間・10 秒ごとの場所・デスとキルの場所・人数有利で後ろ／人数不利で前にいた区間）を返す。場所は自陣奥・自陣・中央・敵陣・敵陣奥。解説ではこの要約と get_analysis を合わせて「人数差と立ち位置」を見る。',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, points: { type: 'boolean', description: 'true で点も全部返す（既定は要約だけ）' } }, required: ['id'], additionalProperties: false }
+  },
+  {
     name: 'list_truth',
     description: '正解データ（人が「修正済み」にした試合。デス・キル・スペシャルの正しい時刻と、直した後のルール・ステージなど）の一覧を新しい順に返す。検出の精度を測る・直すときの物差し。各行に、正しい回数（counts）、ソフトの誤検出の数（false_positives）・見逃しの数（misses）、人が直した結果画面の項目（result_fixes）が付く。要修正パック（ZIP）は要らない。',
     inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 200, description: '既定 50' }, rule: { type: 'string', description: 'ルールで絞る（直した後の値）' } }, additionalProperties: false }
@@ -356,8 +465,11 @@ async function callTool(name, args = {}) {
         out.special_intervals = (r.special_intervals || []).filter(x => x.end >= from && x.ready <= to);
         out.players = r.players; out.weapon = r.weapon; out.reconciliation = r.reconciliation ?? null; out.final_score = r.final_score ?? null; out.penalty_series = (r.penalty_series || []).filter(x => inRange(x[0], from, to)); out.kill_log = (r.kill_log || []).filter(x => inRange(x[0], from, to)); out.lamp_specials = r.lamp_specials ?? null;
         out.inkgraph_differs = r.inkgraph_reading ? r.inkgraph_reading.differs : null;
+        if (Array.isArray(r.alive_series)) { out.alive_series = r.alive_series.filter(x => inRange(x[0], from, to)); out.alive_series_columns = ['バトル開始からの秒', '自チームの生きている人数', '相手の生きている人数（変わった時刻だけ）']; }
         out.note = 'reading:"scanner" は sendou.ink の Scanner の読み。deaths[].killed_by は「復活まで」の画面に出た倒した相手。デス・キル・スペシャルは InkGraph の検知と突き合わせ、結果画面の回数に合わせて組み立てたもの（reconciliation に内訳。from は both / inkgraph / scanner）。InkGraph の元の読みは reading:"inkgraph" で見られる';
       }
+      const tr = readTrack(r.id); // D147: 移動の記録があれば要約を付ける
+      if (tr) { try { const T = await loadTrackMod(); out.track_summary = T.summarizeTrack(tr, { battle_sec: num(r.battle_sec), deaths: r.deaths || [], kills: r.kills || [], alive_series: r.alive_series || null }); } catch (e) { out.track_summary = { error: e.message }; } }
       return text(pretty(out));
     }
     if (name === 'get_corrections') {
@@ -381,6 +493,65 @@ async function callTool(name, args = {}) {
       if (!q) return text(md);
       const rows = pickRows(md, q);
       return rows ? text(`${file} のうち「${q}」を含む行:\n${rows}`) : text(`${file} の表に「${q}」を含む行はありません。表記ゆれなら topic だけで全体を見てください（資料はスプラトゥーン3だけ）。`);
+    }
+    if (name === 'get_stage_map') {
+      const { T, stage, rule, key } = await mapTarget(args), map = await ensureMap(key, T), img = await gridImage(map);
+      const sp = map.spawns || {}, cellOf = p => (p ? T.xyToCell(p.x, p.y, map.grid) : null);
+      return { content: [
+        { type: 'text', text: pretty({ stage, rule, key, grid: map.grid, spawn_cells: { yellow: cellOf(sp.yellow), blue: cellOf(sp.blue) }, note: '升目は列 A〜（左→右）・行 1〜（上→下）。5 升ごとに太線。リスポーン地点が見つからない地図（spawn_cells が null）は、save_track の spawn_cells で升目を渡す。地図画像: sendou.ink（sendou-ink/assets の planner-maps）' }) },
+        { type: 'image', data: img.data.toString('base64'), mimeType: img.mime }
+      ] };
+    }
+    if (name === 'get_trace_frames') {
+      const r = needRecord(args.id), st = videoState(r);
+      if (!st.ok) return fail(st.reason);
+      const off = num(st.v.battle_start_pos);
+      if (!Number.isFinite(off)) return fail('この試合は録画の開始位置が分からないので、移動の記録に使えません');
+      const interval = Math.max(0.5, Math.min(10, Number.isFinite(+args.interval) && args.interval ? +args.interval : 2));
+      const width = Math.max(320, Math.min(960, Number.isFinite(+args.width) && args.width ? Math.floor(+args.width) : 640));
+      const end = Number.isFinite(num(args.to)) ? num(args.to) : (Number.isFinite(num(r.battle_sec)) ? num(r.battle_sec) : NaN);
+      if (!Number.isFinite(end)) return fail('試合の長さが分かりません。to を渡してください');
+      const from = Math.max(0, Number.isFinite(num(args.from)) ? num(args.from) : 0);
+      if (from >= end) return fail(`from（${from}）が試合の終わり（${end}）以降です`);
+      const per = interval * 4, to = Math.min(end, from + per * MAX_SHEETS), span = to - from;
+      const g = await traceSheets(st.v.path, from + off, span, interval, width);
+      if (!g.ok) return fail(g.reason);
+      const content = [], r1 = v => Math.round(v * 10) / 10, pos = ['左上', '右上', '左下', '右下'];
+      g.sheets.forEach((buf, i) => {
+        const ts = [0, 1, 2, 3].map(k => r1(from + (i * 4 + k) * interval)).filter(t => t < to + 0.01);
+        content.push({ type: 'text', text: `まとめ ${i + 1}: ${ts.map((t, k) => `${pos[k]} ${t} 秒`).join('・')}` });
+        content.push({ type: 'image', data: buf.toString('base64'), mimeType: 'image/jpeg' });
+      });
+      content.push({ type: 'text', text: pretty({ from, to: r1(to), interval, frames: Math.ceil(span / interval), next_from: to < end - 0.01 ? r1(to) : null, battle_sec: r.battle_sec }) });
+      return { content };
+    }
+    if (name === 'save_track') {
+      const r = needRecord(args.id), { T, stage, rule, key } = await mapTarget({ id: args.id }), map = await ensureMap(key, T);
+      let spawn;
+      if (args.spawn_cells && args.spawn_cells.own && args.spawn_cells.enemy) spawn = { own: T.cellToXY(args.spawn_cells.own, map.grid), enemy: T.cellToXY(args.spawn_cells.enemy, map.grid) };
+      else { const sp = map.spawns || {}, own = args.own_spawn === 'blue' ? 'blue' : 'yellow'; spawn = { own: sp[own] || null, enemy: sp[own === 'blue' ? 'yellow' : 'blue'] || null }; }
+      if (!spawn.own || !spawn.enemy) return fail('リスポーン地点が分かりません。spawn_cells に自チームと相手のリスポーン地点の升目を渡してください（get_stage_map の画像で確かめる）');
+      const raw = { id: r.id, stage, rule, stage_key: key, grid: map.grid, spawn, interval: num(args.interval), source: 'claude-frames', updated: new Date().toISOString(), points: (args.points || []).map(p => ({ ...p, src: p && p.anchor === 'map_open' ? 'map_open' : 'claude' })), seen: args.seen || [] };
+      const prev = readTrack(r.id);
+      if (args.append === true && prev && Array.isArray(prev.points)) {
+        const fresh = T.normalizeTrack({ ...raw, points: raw.points }).points;
+        raw.points = [...prev.points.filter(p => p.src !== 'human' && !fresh.some(q => Math.abs(q.t - p.t) < 0.5)), ...raw.points];
+        raw.seen = [...(prev.seen || []).map(x => ({ ...x, cells: x.cells.map(c => c.cell) })).filter(x => !raw.seen.some(y => Math.abs(Number(y.t) - x.t) < 0.5)), ...raw.seen];
+      }
+      const tr = T.normalizeTrack(T.mergeHuman(prev, raw));
+      const rejected = tr.rejected; delete tr.rejected;
+      if (!tr.points.length) return fail(`点が 1 つも読めませんでした。cell は get_stage_map の升目（例 K12）で渡してください${rejected ? `（読めなかった: ${rejected.join(', ')}）` : ''}`);
+      writeAtomic(trackFile(r.id), JSON.stringify(tr));
+      const sum = T.summarizeTrack(tr, { battle_sec: num(r.battle_sec), deaths: r.deaths || [], kills: r.kills || [], alive_series: r.alive_series || null });
+      return text(pretty({ saved: trackFile(r.id), points: tr.points.length, rejected: rejected || [], summary: sum, note: 'InkGraph の試合の詳細の「移動」で見られます。人が点を直すと、次に記録しても直した点が残ります' }));
+    }
+    if (name === 'get_track') {
+      const r = needRecord(args.id), T = await loadTrackMod(), tr = readTrack(r.id);
+      if (!tr) return fail(`この試合の移動の記録はまだありません。get_stage_map → get_trace_frames → save_track で作れます`);
+      const sum = T.summarizeTrack(tr, { battle_sec: num(r.battle_sec), deaths: r.deaths || [], kills: r.kills || [], alive_series: r.alive_series || null });
+      const out = { id: r.id, stage: tr.stage, rule: tr.rule, updated: tr.updated, source: tr.source, summary: sum };
+      if (args.points) { out.points_columns = ['秒', '升目', '場所', '自信', '出どころ(claude/map_open/human)']; out.points = tr.points.map(p => [p.t, p.cell, p.zone, p.conf, p.src]); out.seen = tr.seen; }
+      return text(pretty(out));
     }
     if (name === 'list_truth') {
       const idx = loadTruthIndex(), lim = Math.max(1, Math.min(200, Number.isFinite(+args.limit) && args.limit ? Math.floor(+args.limit) : 50));
