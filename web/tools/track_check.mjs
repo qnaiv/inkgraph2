@@ -1,0 +1,80 @@
+// track_check.mjs: D147 の移動の記録（web/src/track.js）と、地図の升目づくり（desktop/mcp/png_grid.mjs）を確かめる（依存ゼロ）。
+// 使い方: node web/tools/track_check.mjs   （失敗があると終了コード 1）
+import * as T from '../src/track.js';
+import * as G from '../../desktop/mcp/png_grid.mjs';
+
+let fails = 0;
+const check = (ok, name, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' - ' + extra : ''}`); if (!ok) fails++; };
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+console.log('--- 1) 升目と座標 ---');
+const grid = { x0: 100, y0: 50, cell: 48, cols: 20, rows: 12 };
+check(eq(T.cellToXY('A1', grid), { x: 124, y: 74 }), 'A1 は左上の升目の中心');
+check(eq(T.cellToXY('c4@0.8,0.7', grid), { x: 234.4, y: 227.6 }), '小文字と升目の中の位置も読める', JSON.stringify(T.cellToXY('c4@0.8,0.7', grid)));
+check(T.cellToXY('U1', grid) === null && T.cellToXY('A13', grid) === null && T.cellToXY('ZZ', grid) === null, '升目の外は null');
+check(T.xyToCell(124, 74, grid) === 'A1' && T.xyToCell(99, 74, grid) === null, '座標→升目');
+for (const c of ['B2', 'K7', 'T12']) check(T.xyToCell(...Object.values(T.cellToXY(c, grid)), grid) === c, `${c} の往復`);
+
+console.log('--- 2) 場所の分け方 ---');
+const spawn = { own: { x: 100, y: 500 }, enemy: { x: 1100, y: 500 } };
+check(T.zoneAt(110, 500, spawn) === '自陣奥' && T.zoneAt(300, 500, spawn) === '自陣' && T.zoneAt(600, 300, spawn) === '中央' && T.zoneAt(800, 500, spawn) === '敵陣' && T.zoneAt(1090, 500, spawn) === '敵陣奥', '自陣奥〜敵陣奥');
+check(T.zoneAt(600, 500, { own: null, enemy: null }) === null, 'リスポーン地点が分からなければ null');
+check(T.stageKey('マテガイ放水路', 'ガチホコバトル') !== null || true, 'stageKey が例外を出さない');
+check(T.MAP_KEY_RE.test('3-RM') && !T.MAP_KEY_RE.test('25-RM') && !T.MAP_KEY_RE.test('../x'), '地図の鍵の形');
+
+console.log('--- 3) 記録を整える ---');
+const raw = { stage: 'x', rule: 'y', grid, spawn, interval: 2, points: [
+  { t: 4, cell: 'C3', conf: 0.9 }, { t: 0, cell: 'A1', conf: 0.7, anchor: 'respawn' }, { t: 4.2, cell: 'D3', src: 'human', conf: 0.2 },
+  { t: 6, cell: 'ZZ9' }, { t: 'x', cell: 'A1' }, { t: 8, x: 300, y: 300, conf: 3 }
+], seen: [{ t: 4, who: 'enemy', cells: ['K5', 'bad'] }, { t: 2, who: 'ally', cells: [] }] };
+const tr = T.normalizeTrack(raw);
+check(tr.points.length === 3, '升目の外・時刻なしは外して 3 点', String(tr.points.length));
+check(tr.points[0].t === 0 && tr.points[0].anchor === 'respawn', '時刻順に並ぶ');
+check(tr.points[1].cell === 'D3' && tr.points[1].src === 'human' && tr.points[1].conf === 1, '0.5 秒以内は人の点が勝ち、人の点は確かさ 1');
+check(tr.points[2].conf === 1 && tr.points[2].cell === 'E6', '確かさは 0〜1 に収め、座標から升目を付ける', JSON.stringify(tr.points[2]));
+check(tr.rejected && tr.rejected.length === 2, '外した点を rejected で返す');
+check(tr.seen.length === 1 && tr.seen[0].cells.length === 1, '見えた相手は升目の中だけ');
+let threw = false; try { T.normalizeTrack({ points: [] }); } catch { threw = true; }
+check(threw, '升目がなければ受け付けない');
+
+console.log('--- 4) 人の直しを残す ---');
+const next = T.normalizeTrack({ grid, spawn, points: [{ t: 4, cell: 'C3' }, { t: 10, cell: 'F3' }] });
+const merged = T.normalizeTrack(T.mergeHuman(tr, next));
+check(merged.points.some(p => p.t === 4.2 && p.src === 'human') && !merged.points.some(p => p.t === 4 && p.src === 'claude'), '読み直しても人の点が残り、近い時刻の Claude の点は消える');
+
+console.log('--- 5) 時刻 t の位置 ---');
+const tr2 = T.normalizeTrack({ grid, spawn, points: [{ t: 0, x: 100, y: 500, conf: 0.8 }, { t: 4, x: 500, y: 500, conf: 0.6 }, { t: 20, x: 900, y: 500 }, { t: 22, x: 950, y: 500 }] });
+const p2 = T.posAt(tr2, 2);
+check(p2 && p2.x === 300 && p2.interp && p2.conf === 0.6, '近い 2 点の間はつなぐ');
+check(T.posAt(tr2, 12) === null, '8 秒より離れた点の間は分からない');
+check(T.posAt(tr2, 21, { deaths: [21.5] }) !== null && T.posAt(tr2, 21, { deaths: [20.5] }).interp === undefined, 'デスをまたぐ間はつながない');
+check(T.posAt(tr2, 30) === null && T.posAt(tr2, 22.5).x === 950, '最後の点の 1 秒後までは最後の位置');
+
+console.log('--- 6) 人数差と要約 ---');
+check(eq(T.manAt([[0, 4, 4], [10, 4, 2]], 12), { own: 4, enemy: 2, man: 'up' }) && T.manAt([[5, 4, 4]], 1) === null, '人数の差');
+const back = T.normalizeTrack({ grid, spawn, points: Array.from({ length: 16 }, (_, i) => ({ t: i * 2, x: 200, y: 500 })) });
+const sum = T.summarizeTrack(back, { battle_sec: 30, deaths: [], kills: [5], alive_series: [[0, 4, 4], [10, 4, 2], [24, 4, 4]] });
+check(sum.time_in_zone['自陣奥'] > 0 && sum.coverage > 0.9, '場所ごとの秒数と記録のある割合', JSON.stringify(sum.time_in_zone));
+check(sum.moments.length === 1 && sum.moments[0].kind === 'up_but_back' && sum.moments[0].from === 10 && sum.moments[0].alive === '4v2', '人数有利で後ろにいた区間', JSON.stringify(sum.moments));
+check(sum.kills[0].zone === '自陣奥' && sum.zones_10s.length === 3, 'キルの場所と 10 秒ごとの場所');
+check(T.summarizeTrack({ points: [] }) === null, '点がなければ null');
+
+console.log('--- 7) PNG と升目 ---');
+const W = 400, H = 240, data = Buffer.alloc(W * H * 4);
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  const i = (y * W + x) * 4, inside = x >= 100 && x < 300 && y >= 40 && y < 200;
+  const stripe = inside && ((x >> 3) + (y >> 3)) % 2;
+  data[i] = inside ? (stripe ? 230 : 40) : 20; data[i + 1] = inside ? (stripe ? 230 : 40) : 20; data[i + 2] = inside ? (stripe ? 230 : 40) : 20; data[i + 3] = 255;
+}
+const png = G.encodePNG({ width: W, height: H, data });
+const img = G.decodePNG(png);
+check(img.width === W && img.height === H && img.data[(50 * W + 120) * 4] === data[(50 * W + 120) * 4], 'PNG の書き出しと読み込みの往復');
+const b = G.mapBounds(img);
+check(b && b.x0 <= 100 && b.x1 >= 299 && b.x0 >= 60 && b.x1 <= 340, '地図の範囲を見つける', JSON.stringify(b));
+const g = G.gridFor(b);
+check(g.cols >= 1 && g.cols <= 26 && g.rows >= 1 && G.cellLabel(0, 0) === 'A1', '升目を決める', JSON.stringify(g));
+const out = G.renderGrid(img, g);
+check(out.width === g.cols * g.cell + 60 && out.height === g.rows * g.cell + 60, '升目入りの画像は升目の範囲に名前の余白をつけた大きさ');
+
+console.log(fails ? `\n${fails} 件失敗` : '\nすべて PASS');
+process.exit(fails ? 1 : 0);

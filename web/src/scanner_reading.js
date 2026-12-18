@@ -177,6 +177,10 @@ export function readingOf(sm, opts = {}) {
     lamp_deaths = { ally: pick(own, pov ? pov.index : -1), enemy: pick(foe, -1) };
   }
 
+  // D147: 生きている人数の変わり目 [秒, 自チーム, 相手]（移動の記録と合わせて、人数有利・不利のときにどこにいたかを見る）
+  const alive_series = [];
+  for (const s of st) { const a = aliveAt(s.t); if (!a) continue; const last = alive_series[alive_series.length - 1]; if (!last || last[1] !== a[0] || last[2] !== a[1]) alive_series.push([rel(s.t), a[0], a[1]]); }
+
   // 8 人それぞれの、スペシャルが溜まっていた区間 [開始秒, 終了秒]
   const lamp_specials = st.length ? Object.fromEntries([['ally', own], ['enemy', foe]].map(([k, team]) => [k, Array.from({ length: rowsOf(team) }, (_, row) => ({ row, name: nameOf(team, row), intervals: runsOf(st, s => flag(s, 'special', team, row)).map(([a, b]) => [rel(a), rel(b)]) }))])) : null;
 
@@ -202,7 +206,7 @@ export function readingOf(sm, opts = {}) {
     special_intervals,
     first_death: deaths.length ? deaths[0] : null,
     count_series, holder, lamp_deaths, players,
-    kill_log, lamp_specials, penalty_series, final_score,
+    kill_log, lamp_specials, penalty_series, final_score, alive_series: st.length ? alive_series : null,
     diag: {
       source: 'scanner', reading_version: READING_VERSION,
       pov_known: !!pov, deaths_source, unknown_special_ends: special.unknown,
@@ -330,7 +334,7 @@ export function overlayRecord(rec, side) {
   for (const k of OVERLAY_KEYS) { if (rd[k] === undefined || rd[k] === null) continue; before[k] = rec[k] ?? null; out[k] = rd[k]; }
   out.reading = 'scanner';
   out.players = rd.players || null; out.special_intervals = rd.special_intervals || null; out.weapon = rd.weapon || null; out.specials_result = rd.specials_result ?? null;
-  for (const k of ['kill_log', 'lamp_specials', 'penalty_series', 'final_score']) out[k] = rd[k] ?? null;
+  for (const k of ['kill_log', 'lamp_specials', 'penalty_series', 'final_score', 'alive_series']) out[k] = rd[k] ?? null;
   out.diag = { ...(rec.diag || {}), scanner: rd.diag, scanner_scanned_at: side.scanned_at || null, scanner_read_by: side.read_by || 'recording', scanner_commit: side.sendou_commit || null };
   // D146: デス・キル・スペシャルは、両方を突き合わせて組み立てたものにする
   const mg = reconcile(rec, rd);

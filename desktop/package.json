@@ -46,6 +46,14 @@
         "to": "mcp/scanner_reading.js"
       },
       {
+        "from": "../web/src/track.js",
+        "to": "mcp/track.js"
+      },
+      {
+        "from": "mcp/png_grid.mjs",
+        "to": "mcp/png_grid.mjs"
+      },
+      {
         "from": "scanner",
         "to": "scanner"
       },

@@ -48,7 +48,7 @@ try {
 
   const list = await s.call('tools/list');
   const names = (list.result.tools || []).map(t => t.name).sort().join(',');
-  check(names === 'get_analysis,get_corrections,get_frames,get_match,get_reference,get_summary,get_truth,get_video,list_matches,list_truth' && list.result.tools.every(t => t.inputSchema && t.inputSchema.type === 'object' && t.description.length > 20), '(4) tools/list: 10 個・説明と入力スキーマ付き', names);
+  check(names === 'get_analysis,get_corrections,get_frames,get_match,get_reference,get_stage_map,get_summary,get_trace_frames,get_track,get_truth,get_video,list_matches,list_truth,save_track' && list.result.tools.every(t => t.inputSchema && t.inputSchema.type === 'object' && t.description.length > 20), '(4) tools/list: 14 個・説明と入力スキーマ付き', names);
 
   const sum = await s.call('tools/call', { name: 'get_summary', arguments: {} });
   const sj = jsonOf(toolText(sum));
@@ -167,6 +167,71 @@ try {
   check(s3.lines.every(l => { try { JSON.parse(l); return true; } catch { return false; } }), '(33) 画像を返しても stdout は JSON-RPC だけ');
 } catch (e) { check(false, '(例外3) ' + e.message, s3.stderr()); }
 finally { s3.stop(); fs.rmSync(dir3, { recursive: true, force: true }); fs.rmSync(vdir, { recursive: true, force: true }); }
+
+// ---- D147: ステージ地図と移動の記録 ----
+{
+  const { encodePNG, decodePNG } = await import('./png_grid.mjs');
+  // 作り物の MINI: ぼけた灰色の背景に、くっきりした白い枠の地図（x 600〜1300, y 150〜950）と、左下に黄色・右上に青紫の輪
+  const W = 1920, H = 1080, data = new Uint8Array(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const o = (y * W + x) * 4, inMap = x >= 600 && x < 1300 && y >= 150 && y < 950, wall = inMap && ((x - 600) % 70 < 6 || (y - 150) % 80 < 6);
+    let c = inMap ? (wall ? [240, 240, 240] : [90, 90, 95]) : [120 + Math.round(20 * Math.sin(x / 200)), 125, 110];
+    const ring = (cx, cy) => { const d = Math.hypot(x - cx, y - cy); return d > 14 && d < 22; };
+    if (ring(660, 890)) c = [230, 210, 40]; if (ring(1240, 210)) c = [70, 60, 220];
+    data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255;
+  }
+  const dir5 = fs.mkdtempSync(path.join(os.tmpdir(), 'inkgraph-ai5-'));
+  fs.mkdirSync(path.join(dir5, 'maps'));
+  const mini = encodePNG({ width: W, height: H, data });
+  check(decodePNG(mini).width === 1920, '(D147-0) PNG を書いて読み直せる');
+  fs.writeFileSync(path.join(dir5, 'maps', '3-RM-MINI.png'), mini); // マテガイ放水路 × ガチホコバトル（ネットに取りに行かない）
+  const vdir5 = fs.mkdtempSync(path.join(os.tmpdir(), 'inkgraph-vid5-')), vfile5 = path.join(vdir5, 't.mp4');
+  const vid5 = ffmpegOk && spawnSync(process.env.INKGRAPH_FFMPEG || 'ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=1280x720:rate=10:duration=12', '-pix_fmt', 'yuv420p', vfile5]).status === 0;
+  const REC5 = [rec('t1', iso(20), { rule: 'ガチホコバトル', stage: 'マテガイ放水路', battle_sec: 8, deaths: [5], kills: [2], alive_series: [[0, 4, 4], [1, 4, 3], [6, 3, 4]], diag: {}, count_series: [], video: { path: vfile5, file: 't.mp4', t0: 0, battle_start_pos: 3, bytes: 1 } }), rec('t2', iso(10), { rule: 'ガチホコバトル', stage: '知らないステージ', diag: {} })];
+  fs.writeFileSync(path.join(dir5, 'records.json'), JSON.stringify(REC5));
+  const s5 = start(dir5);
+  try {
+    await s5.call('initialize', { protocolVersion: '2025-06-18' });
+    const sm = await s5.call('tools/call', { name: 'get_stage_map', arguments: { id: 't1' } });
+    const smj = jsonOf(sm.result.content[0].text), smi = sm.result.content.find(c => c.type === 'image');
+    check(!sm.result.isError && smj.key === '3-RM' && smj.grid.cell === 48 && smj.grid.x0 <= 600 && smj.grid.x0 + smj.grid.cols * 48 >= 1300 && smi && smi.data.length > 1000, '(D147-1) get_stage_map: ステージとルールから地図の鍵を決め、地図のある範囲に升目を当てた画像を返す', JSON.stringify(smj.grid));
+    check(smj.spawn_cells.yellow && smj.spawn_cells.blue && fs.existsSync(path.join(dir5, 'maps', '3-RM.json')), '(D147-2) get_stage_map: 黄色と青紫のリスポーン地点の升目を見つけ、升目を残す', JSON.stringify(smj.spawn_cells));
+    const sm2 = await s5.call('tools/call', { name: 'get_stage_map', arguments: { id: 't2' } });
+    check(sm2.result.isError === true && toolText(sm2).includes('地図が見つかりません'), '(D147-3) get_stage_map: 知らないステージは分かりやすいエラー');
+    const g = smj.grid, L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', cellAt = (x, y) => `${L[Math.floor((x - g.x0) / 48)]}${Math.floor((y - g.y0) / 48) + 1}`;
+    const pts = [{ t: 0, cell: smj.spawn_cells.yellow, conf: 1, anchor: 'map_open' }, { t: 2, cell: cellAt(800, 700), conf: 0.7 }, { t: 4, cell: cellAt(1100, 300), conf: 0.6 }, { t: 7, cell: smj.spawn_cells.yellow, conf: 0.9, anchor: 'respawn' }, { t: 8, cell: 'ZZ99' }];
+    const sv = await s5.call('tools/call', { name: 'save_track', arguments: { id: 't1', points: pts, interval: 2, seen: [{ t: 4, who: 'enemy', cells: [cellAt(1150, 250)] }] } });
+    const svj = jsonOf(toolText(sv)), tf = path.join(dir5, 'track', 't1.json');
+    check(!sv.result.isError && svj.points === 4 && svj.rejected.length === 1 && fs.existsSync(tf), '(D147-4) save_track: 升目を座標にして保存し、読めない升目ははじく', toolText(sv).slice(0, 160));
+    const tj = JSON.parse(fs.readFileSync(tf, 'utf8'));
+    check(tj.points[0].zone === '自陣奥' && tj.points[2].zone === '敵陣' && tj.points[0].src === 'map_open' && tj.seen.length === 1, '(D147-5) save_track: 自分のリスポーン（黄色）から相手（青紫）への線で場所を決める', JSON.stringify(tj.points.map(p => p.zone)));
+    check(svj.summary.deaths[0].t === 5 && svj.summary.moments.some(m => m.kind === 'down_but_forward') === false && svj.summary.time_in_zone['自陣奥'] > 0, '(D147-6) save_track: 要約にデスの場所と場所ごとの時間', JSON.stringify(svj.summary.deaths));
+    // 人が直した点は、記録し直しても残る
+    tj.points[1] = { ...tj.points[1], x: 900, y: 600, src: 'human', conf: 1 }; fs.writeFileSync(tf, JSON.stringify(tj));
+    await s5.call('tools/call', { name: 'save_track', arguments: { id: 't1', points: pts.slice(0, 4), own_spawn: 'yellow' } });
+    const tj2 = JSON.parse(fs.readFileSync(tf, 'utf8')), hp = tj2.points.find(p => p.t === 2);
+    check(hp && hp.src === 'human' && hp.x === 900, '(D147-7) save_track: 人が直した点は、Claude が記録し直しても残る', JSON.stringify(hp));
+    const gt = jsonOf(toolText(await s5.call('tools/call', { name: 'get_track', arguments: { id: 't1', points: true } })));
+    check(gt.summary.human_points === 1 && gt.points.length === 4 && gt.points[0].length === 5, '(D147-8) get_track: 要約と点', JSON.stringify(gt.summary).slice(0, 120));
+    const ga = jsonOf(toolText(await s5.call('tools/call', { name: 'get_analysis', arguments: { id: 't1' } })));
+    check(ga.track_summary && ga.track_summary.points === 4, '(D147-9) get_analysis: 移動の記録があれば track_summary を付ける');
+    // append: 前の点に足す（近い時刻は今回の点、人の点は残る）
+    await s5.call('tools/call', { name: 'save_track', arguments: { id: 't1', append: true, points: [{ t: 7.2, cell: cellAt(700, 650), conf: 0.5 }, { t: 9, cell: cellAt(750, 600), conf: 0.5 }] } });
+    const tj3 = JSON.parse(fs.readFileSync(tf, 'utf8'));
+    check(tj3.points.length === 5 && tj3.points.some(p => p.t === 0 && p.src === 'map_open') && tj3.points.some(p => p.t === 2 && p.src === 'human') && !tj3.points.some(p => p.t === 7) && tj3.points.some(p => p.t === 9), '(D147-13) save_track append: 前の点に足し、近い時刻は今回の点に置き換える', JSON.stringify(tj3.points.map(p => [p.t, p.src])));
+    const gt2 = await s5.call('tools/call', { name: 'get_track', arguments: { id: 't2' } });
+    check(gt2.result.isError === true && toolText(gt2).includes('まだありません'), '(D147-10) get_track: 記録の無い試合は作り方を返す');
+    if (vid5) {
+      const tf1 = await s5.call('tools/call', { name: 'get_trace_frames', arguments: { id: 't1', interval: 1, width: 320 } });
+      const imgs = tf1.result.content.filter(c => c.type === 'image'), info = jsonOf(tf1.result.content[tf1.result.content.length - 1].text);
+      const j0 = imgs[0] && Buffer.from(imgs[0].data, 'base64');
+      check(!tf1.result.isError && imgs.length === 2 && j0[0] === 0xFF && j0[1] === 0xD8 && info.frames === 8 && info.next_from === null && tf1.result.content[0].text.includes('左上 0 秒') && tf1.result.content[2].text.includes('右下 7 秒'), '(D147-11) get_trace_frames: 8 秒を 1 秒おきに、2x2 のまとめ画像 2 枚', JSON.stringify(info) + ' ' + imgs.length);
+      const tf2 = await s5.call('tools/call', { name: 'get_trace_frames', arguments: { id: 't1', from: 9 } });
+      check(tf2.result.isError === true && toolText(tf2).includes('以降'), '(D147-12) get_trace_frames: 試合の終わりより後はエラー');
+    } else console.log('SKIP (D147-11)(D147-12) get_trace_frames: ffmpeg が使えないので飛ばす');
+  } catch (e) { check(false, '(例外5) ' + e.message, s5.stderr()); }
+  finally { s5.stop(); fs.rmSync(dir5, { recursive: true, force: true }); fs.rmSync(vdir5, { recursive: true, force: true }); }
+}
 
 // ---- D116: 正解データ（list_truth・get_truth）。アプリと同じ truth_store.js で書いたものを読む ----
 const { writeTruths } = createRequire(import.meta.url)('../truth_store.js');
