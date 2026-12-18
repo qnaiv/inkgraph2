@@ -2,6 +2,8 @@ import * as db from './db.js';
 import { Session, listDevices } from './session.js';
 import { ScannerLive } from './scanner_live.js';
 import { scannerPanelHTML, readingFor } from './scanner_view.js';
+import { mountTrackView, trackHintHTML } from './track_view.js';
+import { stageKey } from './track.js';
 import { renderTimeline, LEGEND } from './timeline.js';
 import { assistEstimate, assistText, ASSIST_NOTE, detected, effective, resultOf, accuracy, KINDS, RESULT_FIELDS, SP_LABEL, DEATH_TAGS, countBucket, BUCKETS, mss, pct, resultStatus, resultSourceLabel, frameStepForState, specialIntervals, specialStats, isVerificationMatch, ownMatches, MATCH_TYPE_LABEL, POWER_STATUS_LABEL, MATCH_TYPE_OPTIONS, RULE_OPTIONS, parseTrendFilter, trendFilterToQuery, filterTrendMatches, sampleTier, powerBreakdown, stageRuleRows, sortStageRows, candidateShortage, enemyWeaponRows, enemyPresenceRows, unknownIconGroups } from './analysis.js';
 import { b64bytes } from './core/img.js';
@@ -1718,12 +1720,15 @@ PAGES.match = async () => {
 
     <div class="detail-body ${reviewMode ? 'review-on' : ''}" id="detail-body">
       <div class="card detail-timeline-card" id="rec-top-card" style="display:none"><div class="card-title">録画</div><div id="rec-top-slot"></div></div>
+      <div class="detail-tl-group">
       <div class="card detail-timeline-card">
         <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>タイムライン</span>${m.remote || !m.cands ? '' : '<label class="muted" style="font-size:var(--fs-xs);font-weight:400;display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" id="cand-tl"> 補正候補を表示</label>'}</div>
         <div id="tl"></div>
       </div>
 
       ${m.scanner && m.scanner.match ? `<div class="card detail-timeline-card" id="scanner-card"><div class="card-title">Scanner の読み</div>${scannerPanelHTML(m)}</div>` : ''}
+      ${window.inkgraphDesktop && window.inkgraphDesktop.trackRead && !m.remote ? '<div class="card detail-timeline-card" id="track-card"><div class="card-title">移動（マップ上の動き）</div><div id="track-slot" class="muted" style="font-size:var(--fs-xs)">読み込み中…</div></div>' : ''}
+      </div>
 
       <div class="card detail-events-card">
         <div class="evt-scroll">
@@ -1978,6 +1983,7 @@ PAGES.match = async () => {
 
 
   // D73: 録画（デスクトップ版）があれば、静止画・場面クリップの代わりに録画を見ながら確認・修正する。見ている時刻が「見逃しを追加」の時刻になる
+  let trackApi = null; // D147: 「移動」の時刻を録画に合わせる
   const rcd = (m.recording && window.inkgraphDesktop && Number.isFinite(m.recording.t0)) ? m.recording : null;
   const recBox = $('#rec-box', page), recHome = recBox.parentNode, recHomeNext = recBox.nextSibling;
   let recVideo = null, recKeyHandler = null, placeRec = () => {};
@@ -2017,7 +2023,7 @@ PAGES.match = async () => {
       };
     }
     const cap = $('#rec-cap', page);
-    recVideo.ontimeupdate = () => { const t = rcd.t0 + recVideo.currentTime; lastSeekTime = t; cap.textContent = `${mss1(t)}（バトル開始から）`; if (tlEl && tlEl.setPlayhead) tlEl.setPlayhead(t); };
+    recVideo.ontimeupdate = () => { const t = rcd.t0 + recVideo.currentTime; lastSeekTime = t; cap.textContent = `${mss1(t)}（バトル開始から）`; if (tlEl && tlEl.setPlayhead) tlEl.setPlayhead(t); if (trackApi) trackApi.setTime(t - m.battle[0]); };
     recVideo.onloadedmetadata = () => { recSeekTo(Math.max(rcd.t0, m.battle[0]), false); };
     recVideo.onerror = () => { recVideo = null; $('#detail-body', page).classList.remove('has-rec'); { const rt = $('#rv-title', page); if (rt) rt.textContent = '確認用の映像'; } $('#rec-top-card', page).style.display = 'none'; setVideoMode(false); recBox.style.display = ''; recBox.innerHTML = '<div class="muted">録画ファイルを開けません（移動・削除された可能性があります）。静止画で確認します。</div>'; showStill(lastSeekTime, Infinity); };
     page.querySelectorAll('.rec-add').forEach(b => { b.onclick = () => page.querySelector(`.review-panel .add[data-k="${b.dataset.k}"]`)?.click(); }); // D96: レビューモードで、録画の下から、いま見ている時刻にキル・デス・スペシャルを追加
@@ -2036,6 +2042,25 @@ PAGES.match = async () => {
     document.addEventListener('keydown', recKeyHandler);
     placeRec();
   }
+
+  // D147: 移動の記録（Claude がコマから読んだ自分の位置）。ai-export/track/ にあれば地図の上に描く
+  if ($('#track-slot', page)) (async () => {
+    const slot = $('#track-slot', page);
+    const tr = await window.inkgraphDesktop.trackRead(m.id).catch(() => null);
+    if (!tr || !tr.ok) { slot.innerHTML = trackHintHTML(); return; }
+    const track = tr.track, rd = readingFor(m), b0 = m.battle[0];
+    const key = track.stage_key || stageKey(r.stage, r.mode);
+    const map = key ? await window.inkgraphDesktop.trackMap(key).catch(() => null) : null;
+    const ev = effective(m), rel = k => ev.filter(e => e.kind === k).map(e => Math.round((e.t - b0) * 10) / 10);
+    slot.classList.remove('muted'); slot.style.fontSize = '';
+    trackApi = mountTrackView(slot, {
+      track, mapUrl: map && map.ok ? map.dataUrl : null, battleSec: m.battle[1] - b0,
+      alive: rd && rd.alive_series, deaths: rd && rd.deaths ? rd.deaths : rel('death'), kills: rd && rd.kills ? rd.kills : rel('kill'),
+      specials: rd && rd.special_intervals ? rd.special_intervals.filter(i => Number.isFinite(i.activated_at)).map(i => i.activated_at) : rel('special'),
+      save: t => window.inkgraphDesktop.trackWrite(m.id, t),
+      seek: rcd ? t => recSeekTo(b0 + t, false) : null
+    });
+  })();
 
   const showStill = (t, near = 15) => {
     stopClipPlayback();
