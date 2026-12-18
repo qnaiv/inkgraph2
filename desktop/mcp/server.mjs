@@ -8,7 +8,7 @@ import readline from 'node:readline';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { decodePNG, encodePNG, mapBounds, gridFor, renderGrid, detectSpawns } from './png_grid.mjs';
+import { decodePNG, encodePNG, renderGrid, analyzeMap, MAP_META_VERSION } from './png_grid.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
@@ -253,17 +253,17 @@ async function ensureMap(key, T) {
   }
   let m = null; try { m = JSON.parse(fs.readFileSync(meta, 'utf8')); } catch { /* まだ無い */ }
   const img = decodePNG(fs.readFileSync(png));
-  if (!m || !m.grid) {
-    const bounds = mapBounds(img), grid = gridFor(bounds), spawns = detectSpawns(img, bounds);
-    m = { key, bounds, grid, spawns, made: new Date().toISOString() };
+  if (!m || !m.grid || m.v !== MAP_META_VERSION) { // v が古い升目は作り直す（v2: リスポーン地点が入るように升目を広げる）
+    const { bounds, grid, spawns } = analyzeMap(img);
+    m = { v: MAP_META_VERSION, key, bounds, grid, spawns, made: new Date().toISOString() };
     writeAtomic(meta, JSON.stringify(m, null, 1));
   }
   return { ...m, img, png };
 }
 /** 升目つきの地図を JPEG で（ffmpeg が無ければ PNG で）返す */
 async function gridImage(map) {
-  const file = path.join(mapsDir(), `${map.key}-grid.png`);
-  if (!fs.existsSync(file)) writeAtomic(file, encodePNG(renderGrid(map.img, map.grid)));
+  const file = path.join(mapsDir(), `${map.key}-grid-v${MAP_META_VERSION}.png`);
+  if (!fs.existsSync(file)) writeAtomic(file, encodePNG(renderGrid(map.img, map.grid, { spawns: map.spawns })));
   const j = await runFfmpeg(['-v', 'error', '-i', file, '-q:v', '3', '-f', 'image2pipe', '-vcodec', 'mjpeg', '-']);
   return j.ok ? { data: j.buf, mime: 'image/jpeg' } : { data: fs.readFileSync(file), mime: 'image/png' };
 }
@@ -498,7 +498,7 @@ async function callTool(name, args = {}) {
       const { T, stage, rule, key } = await mapTarget(args), map = await ensureMap(key, T), img = await gridImage(map);
       const sp = map.spawns || {}, cellOf = p => (p ? T.xyToCell(p.x, p.y, map.grid) : null);
       return { content: [
-        { type: 'text', text: pretty({ stage, rule, key, grid: map.grid, spawn_cells: { yellow: cellOf(sp.yellow), blue: cellOf(sp.blue) }, note: '升目は列 A〜（左→右）・行 1〜（上→下）。5 升ごとに太線。リスポーン地点が見つからない地図（spawn_cells が null）は、save_track の spawn_cells で升目を渡す。地図画像: sendou.ink（sendou-ink/assets の planner-maps）' }) },
+        { type: 'text', text: pretty({ stage, rule, key, grid: map.grid, spawn_cells: { yellow: cellOf(sp.yellow), blue: cellOf(sp.blue), estimated: sp.estimated || null }, note: '升目は列 A〜（左→右）・行 1〜（上→下）。5 升ごとに太線。見つけたリスポーン地点に水色の輪と Y（黄色）・B（青紫）の印を描いてある。印が地図のリスポーン地点の輪と重なっていなければ（estimated が blue・yellow・unsure のときは特に）、save_track の spawn_cells に自チームと相手のリスポーン地点の升目を渡す。地図画像: sendou.ink（sendou-ink/assets の planner-maps）' }) },
         { type: 'image', data: img.data.toString('base64'), mimeType: img.mime }
       ] };
     }

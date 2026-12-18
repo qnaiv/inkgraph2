@@ -17,7 +17,10 @@ InkGraph の MCP サーバー（get_stage_map・get_trace_frames・save_track・
 ## 手順
 
 1. `get_match` と `get_analysis` で試合を確かめる。バトルの長さ（battle_sec）、デス・キル・スペシャルの時刻、`alive_series`（人数の変わり目）を控える。
-2. `get_stage_map`（id を渡す）で升目入りの地図を見る。返ってくる `spawn_cells` が自チーム・相手のリスポーン地点。地図にリスポーン地点の輪が描かれていない地図（例: 24-TW）は、最初のコマから自分のリスポーン地点の升目を読み、`save_track` に `spawn_cells` で渡す。
+2. `get_stage_map`（id を渡す）で升目入りの地図を見る。返ってくる `spawn_cells` が黄色（yellow）・青紫（blue）のリスポーン地点の升目で、画像には見つけた位置に水色の輪と Y・B の印がある。
+   - 印が地図のリスポーン地点の輪（黄色と青紫の二重丸）と重なっていれば、そのまま使う（`save_track` に何も渡さなくてよい）。
+   - `estimated` が `blue`・`yellow` のときは、片方を点対称の位置から推定している。`unsure` のときは対称な組が見つからなかった。どちらも、印と地図の輪を見比べる。
+   - 印がずれている・どちらかが null のときは、地図の輪の升目を読み、`save_track` に `spawn_cells: {own, enemy}`（自チームと相手）で渡す。これを渡さないと save_track は受け付けない。
 3. `get_trace_frames` を `interval: 2` で、バトル開始（from: 0）から順に呼ぶ。1 回で最大 32 コマ（2 秒おきなら 64 秒）。続きは返ってくる `next_from` から。デス・キル・スペシャルの前後 5 秒は `interval: 1` で読み直してよい。
 4. コマを時刻順に読み、升目を決める。
    - まず最初のコマ（リスポーン地点にいる）で、自チームのリスポーン地点が地図のどちらか確かめる。地図と逆なら `own_spawn: "blue"` を渡す。
