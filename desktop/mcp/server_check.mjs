@@ -48,7 +48,7 @@ try {
 
   const list = await s.call('tools/list');
   const names = (list.result.tools || []).map(t => t.name).sort().join(',');
-  check(names === 'get_analysis,get_corrections,get_frames,get_match,get_reference,get_stage_map,get_summary,get_trace_frames,get_track,get_truth,get_video,list_matches,list_truth,save_track' && list.result.tools.every(t => t.inputSchema && t.inputSchema.type === 'object' && t.description.length > 20), '(4) tools/list: 14 個・説明と入力スキーマ付き', names);
+  check(names === 'add_walk_fix,get_analysis,get_corrections,get_frames,get_match,get_reference,get_stage_map,get_summary,get_trace_frames,get_track,get_truth,get_video,list_matches,list_truth,list_walk_fixes,remove_walk_fix,save_track' && list.result.tools.every(t => t.inputSchema && t.inputSchema.type === 'object' && t.description.length > 20), '(4) tools/list: 17 個・説明と入力スキーマ付き', names);
 
   const sum = await s.call('tools/call', { name: 'get_summary', arguments: {} });
   const sj = jsonOf(toolText(sum));
@@ -225,6 +225,20 @@ finally { s3.stop(); fs.rmSync(dir3, { recursive: true, force: true }); fs.rmSyn
       const m3 = fs.existsSync(path.join(dir5, 'maps', '18-SZ.json')) ? JSON.parse(fs.readFileSync(path.join(dir5, 'maps', '18-SZ.json'), 'utf8')) : null;
       check(sm3j && sm3j.key === '18-SZ' && fs.existsSync(path.join(dir5, 'maps', '18-SZ-MINI.png')) && m3 && m3.from === 'bundled' && sm3j.spawn_cells.yellow && sm3j.spawn_cells.blue, '(D147-14) get_stage_map: 同梱の地図を PNG にして置き、同梱の升目とリスポーン地点を使う（ネットに取りに行かない）', sm3.result.isError ? toolText(sm3) : JSON.stringify(sm3j && sm3j.spawn_cells));
     } else console.log('SKIP (D147-14) ffmpeg が無い');
+    // D147（2026-12-20）: 通れる床。保存のときに場外の推定点を床へ寄せ、Claude が根拠つきで通り道を書き足し・取り消しできる
+    if (ffmpegOk) {
+      const sv3 = await s5.call('tools/call', { name: 'save_track', arguments: { id: 't3', points: [{ t: 0, cell: 'D17', conf: 1, anchor: 'respawn' }, { t: 2, cell: 'A17', conf: 0.5 }, { t: 4, cell: 'E16', conf: 0.6 }] } });
+      const sv3j = sv3.result.isError ? null : jsonOf(toolText(sv3)), t3 = sv3j ? JSON.parse(fs.readFileSync(path.join(dir5, 'track', 't3.json'), 'utf8')) : null;
+      check(sv3j && sv3j.floor && sv3j.floor.snapped >= 1 && t3.points.find(p => p.t === 2).snapped && t3.points.find(p => p.t === 0).cell === 'D17', '(D147-15) save_track: 場外に置いた推定点は近くの床へ寄せ、リスポーンの点は動かさない', sv3.result.isError ? toolText(sv3) : JSON.stringify(sv3j.floor));
+      const af = await s5.call('tools/call', { name: 'add_walk_fix', arguments: { id: 't3', t: 32, kind: 'rail', from: 'E16', to: 'K8', note: '0:32 のコマでインクレールに乗って中央へ' } });
+      const afj = af.result.isError ? null : jsonOf(toolText(af)), wf = path.join(dir5, 'walk', '18-SZ.json');
+      check(afj && afj.added.kind === 'rail' && afj.added.evidence.match === 't3' && afj.added.evidence.t === 32 && fs.existsSync(wf), '(D147-16) add_walk_fix: 根拠（試合・秒・メモ）つきで手元に書き足す', af.result.isError ? toolText(af) : '');
+      const bad = await s5.call('tools/call', { name: 'add_walk_fix', arguments: { id: 't3', t: 1, kind: 'jump', note: 'x' } });
+      check(bad.result.isError === true, '(D147-17) add_walk_fix: 升目が足りなければはじく');
+      const rm = await s5.call('tools/call', { name: 'remove_walk_fix', arguments: { id: 't3', fix_id: afj ? afj.added.id : 'x', reason: '見直したら段差だった' } });
+      const lw = jsonOf(toolText(await s5.call('tools/call', { name: 'list_walk_fixes', arguments: { id: 't3' } })));
+      check(!rm.result.isError && lw.count === 1 && lw.active === 0 && lw.fixes[0].status === 'removed' && lw.fixes[0].removed_reason === '見直したら段差だった', '(D147-18) remove_walk_fix: 消さずに取り消しの印と理由を残す', JSON.stringify(lw).slice(0, 160));
+    } else console.log('SKIP (D147-15〜18) ffmpeg が無い');
     const gt2 = await s5.call('tools/call', { name: 'get_track', arguments: { id: 't2' } });
     check(gt2.result.isError === true && toolText(gt2).includes('まだありません'), '(D147-10) get_track: 記録の無い試合は作り方を返す');
     if (vid5) {

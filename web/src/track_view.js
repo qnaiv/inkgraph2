@@ -4,6 +4,7 @@
 // 2026-12-20: 録画と連動するときは「ここまで」表示が既定。再生に合わせて軌跡がのび、デス・キル・スペシャルの印がその場所に付く（直後の 3 秒は大きく名前つき）。
 import { ZONES, normalizeTrack, posAt, manAt, xyToCell, zoneAt, viewBoxFor, markPos, spreadMarks } from './track.js';
 import { mss } from './analysis.js';
+import { findPath, alongPath, pathPrefix } from './walk.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const MAN_COLOR = { up: '#4ade80', down: '#f87171', even: '#e5e7eb' };
@@ -15,6 +16,7 @@ export const trackHintHTML = () => '<div class="muted" style="font-size:var(--fs
 
 /**
  * el に「移動」を描く。opts: { track, mapUrl, battleSec, alive, deaths, kills, specials, save(track)→Promise<{ok}>, seek(秒), }
+ * opts.walk: 通れる床（walk.js の buildWalk）。あれば点と点を床だけを通る道でつなぎ、現在地もその道の上を動く
  * 戻り値: { setTime(秒) } … 録画の再生位置に合わせて呼ぶ
  */
 export function mountTrackView(el, opts) {
@@ -42,17 +44,28 @@ export function mountTrackView(el, opts) {
   const svg = el.querySelector('.track-map'), $g = c => svg.querySelector(c), slider = el.querySelector('.tv-slider'), now = el.querySelector('.tv-now'), msg = el.querySelector('.tv-msg');
   const R = g.cell * 0.22;
 
+  // 点と点の間の道（床だけを通る。床が無い・見つからないときは直線）
+  const pathCache = new Map();
+  const segPath = (a, b) => { if (!opts.walk) return null; const k = `${a.t}|${a.x},${a.y}|${b.x},${b.y}`; if (!pathCache.has(k)) pathCache.set(k, findPath(opts.walk, a, b)); return pathCache.get(k); };
+  const linked = (a, b) => b.t - a.t <= 8 && !deaths.some(d => d > a.t && d < b.t);
+  const polyAttr = (a, b) => { const p = segPath(a, b); return p ? p.map(q => `${q[0]},${q[1]}`).join(' ') : `${a.x},${a.y} ${b.x},${b.y}`; };
+  /** 時刻 t の現在地（床の道の上）。道が無ければ posAt と同じ直線 */
+  const curPos = t => {
+    const ps = track.points, i = ps.findIndex(p => p.t >= t);
+    if (i > 0 && opts.walk) { const a = ps[i - 1], b = ps[i]; if (linked(a, b) && b.t > a.t) { const p = segPath(a, b); if (p) { const q = alongPath(p, (t - a.t) / (b.t - a.t)); return { ...posAt(track, t, { deaths }), x: q.x, y: q.y }; } } }
+    return posAt(track, t, { deaths });
+  };
   // その時刻の出来事・点を出すか、薄く出すか（upto では先のものは出さない／薄くする）
   const shown = t => mode === 'all' || (mode === 'upto' ? t <= cur : (t <= cur && t >= cur - 15));
   const trailHTML = () => {
     const ps = track.points, out = [];
     for (let i = 1; i < ps.length; i++) {
       const a = ps[i - 1], b = ps[i];
-      if (b.t - a.t > 8 || deaths.some(d => d > a.t && d < b.t)) continue;
+      if (!linked(a, b)) continue;
       const future = !shown(b.t);
       if (future && mode !== 'upto') continue;
       const m = manAt(opts.alive, (a.t + b.t) / 2), col = m ? MAN_COLOR[m.man] : '#9ca3af', op = future ? 0.12 : 0.35 + 0.65 * Math.min(a.conf, b.conf);
-      out.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${col}" stroke-opacity="${op.toFixed(2)}" stroke-width="${(g.cell * 0.14).toFixed(1)}" stroke-linecap="round"/>`);
+      out.push(`<polyline points="${polyAttr(a, b)}" fill="none" stroke="${col}" stroke-opacity="${op.toFixed(2)}" stroke-width="${(g.cell * 0.14).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`);
     }
     return out.join('');
   };
@@ -94,11 +107,15 @@ export function mountTrackView(el, opts) {
   const drawSeen = () => { $g('.tv-seen').innerHTML = (track.seen || []).filter(s => Math.abs(s.t - cur) <= 3).flatMap(s => s.cells.map(c => `<circle cx="${c.x}" cy="${c.y}" r="${R * 1.3}" fill="${s.who === 'ally' ? '#38bdf8' : '#f43f5e'}" fill-opacity="0.75"/>`)).join(''); };
   const drawCur = () => {
     drawSeen();
-    const p = posAt(track, cur, { deaths }), m = manAt(opts.alive, cur);
+    const p = curPos(cur), m = manAt(opts.alive, cur);
     let tail = '';
-    if (p && mode === 'upto') { // 最後の点から、いまの位置までの線（再生に合わせてのびる）
-      const last = [...track.points].reverse().find(q => q.t <= cur);
-      if (last && cur - last.t <= 8 && !deaths.some(d => d > last.t && d < cur)) { const m2 = manAt(opts.alive, cur); tail = `<line x1="${last.x}" y1="${last.y}" x2="${p.x}" y2="${p.y}" stroke="${m2 ? MAN_COLOR[m2.man] : '#9ca3af'}" stroke-width="${(g.cell * 0.14).toFixed(1)}" stroke-linecap="round"/>`; }
+    if (p && mode === 'upto') { // 最後の点から、いまの位置までの線（再生に合わせて床の道の上をのびる）
+      const ps = track.points, i = ps.findIndex(q => q.t > cur), last = i > 0 ? ps[i - 1] : (i < 0 ? ps[ps.length - 1] : null), next = i > 0 ? ps[i] : null;
+      if (last && cur - last.t <= 8 && !deaths.some(d => d > last.t && d < cur)) {
+        const m2 = manAt(opts.alive, cur), sp = next && linked(last, next) ? segPath(last, next) : null;
+        const pts = sp ? pathPrefix(sp, (cur - last.t) / (next.t - last.t)) : [[last.x, last.y], [p.x, p.y]];
+        tail = `<polyline points="${pts.map(q => `${q[0]},${q[1]}`).join(' ')}" fill="none" stroke="${m2 ? MAN_COLOR[m2.man] : '#9ca3af'}" stroke-width="${(g.cell * 0.14).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      }
     }
     $g('.tv-cur').innerHTML = tail + (p ? `<circle cx="${p.x}" cy="${p.y}" r="${R * 1.6}" fill="#facc15" stroke="#000" stroke-width="${R * 0.3}"/>` : '');
     now.textContent = `${mss(cur)}　${p && p.zone ? p.zone : '位置不明'}${m ? `　${m.own}対${m.enemy}（${MAN_JA[m.man]}）` : ''}`;

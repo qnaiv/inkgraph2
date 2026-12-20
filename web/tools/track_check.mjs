@@ -121,6 +121,34 @@ check(eq([...mp(py, px)], [0, 230, 255]), '升目の画像に見つけたリス�
   check(far(sp[0], sp[1]) && far(sp[0], sp[2]) && far(sp[1], sp[2]) && sp[0].x === 800 && !sp[0].moved && sp[3].x === 1200 && !sp[3].moved, '重なる印は少しずらし、離れた印はそのまま', JSON.stringify(sp));
 }
 
+// 12. 通れる床（web/src/walk.js）
+{
+  const Wk = await import('../src/walk.js'), { WALK_W, WALK_H, WALK_CELL } = Wk, N = WALK_W * WALK_H;
+  const base = new Uint8Array(N); // 床は x 240〜1200・y 240〜840 の四角、真ん中に通れない壁（x 600〜660、y 240〜780）
+  for (let i = 0; i < N; i++) { const c = Wk.cellCenter(i); if (c.x >= 240 && c.x < 1200 && c.y >= 240 && c.y < 840 && !(c.x >= 600 && c.x < 660 && c.y < 780)) base[i] = 1; }
+  const rle = Wk.encodeRLE(base);
+  check(eq([...Wk.decodeRLE(rle)], [...base]), '通れる床の升を縮めて戻せる');
+  const w = Wk.buildWalk(rle, [], []);
+  const p = Wk.findPath(w, { x: 400, y: 300 }, { x: 900, y: 300 });
+  check(p && Wk.pathLength(p) > 1000 && p.every(q => Wk.walkableAt(w, q[0], q[1])), '床だけを通る道は壁を回り込む（直線 500 より長い）', p && Math.round(Wk.pathLength(p)));
+  const w2 = Wk.buildWalk(rle, [{ kind: 'rail', from: { x: 560, y: 300 }, to: { x: 700, y: 300 } }], []);
+  const p2 = Wk.findPath(w2, { x: 400, y: 300 }, { x: 900, y: 300 });
+  check(p2 && Wk.pathLength(p2) < 700, 'つながり（インクレール）を足すと、そこを通る近道になる', p2 && Math.round(Wk.pathLength(p2)));
+  const w3 = Wk.buildWalk(rle, [], [{ kind: 'block', at: { x: 900, y: 500 }, radius: 48 }, { kind: 'floor', at: { x: 100, y: 100 }, radius: 24, status: 'removed' }]);
+  check(!Wk.walkableAt(w3, 900, 500) && Wk.walkableAt(w3, 900, 600) && !Wk.walkableAt(w3, 100, 100), '直しの block は通れなくし、取り消した直しは使わない');
+  const pts = [{ t: 0, x: 300, y: 300, conf: 1, anchor: 'respawn', src: 'claude' }, { t: 2, x: 330, y: 160, conf: 0.6, src: 'claude' }, { t: 4, x: 100, y: 100, conf: 1, src: 'human' }, { t: 6, x: 1100, y: 800, conf: 0.6, src: 'claude' }, { t: 8, x: 1150, y: 800, conf: 0.6, src: 'claude' }];
+  const f = Wk.fitToFloor(pts, w, { maxSpeed: 160 });
+  check(f.points[1].snapped && Wk.walkableAt(w, f.points[1].x, f.points[1].y) && f.points[1].ox === 330, '床でない所の推定点は近くの床へ寄せ、元の場所を残す', JSON.stringify(f.points[1]));
+  check(!f.points[0].snapped && f.points[2].x === 100 && !f.points[2].snapped, '確かな点（リスポーン・人が直した点）は動かさない');
+  check(f.points[3].too_fast && f.points[3].conf === 0.3 && !f.points[4].too_fast, '床の道では間に合わない点は自信を半分にする', JSON.stringify(f.points.map(q => q.too_fast || false)));
+  const half = Wk.alongPath([[0, 0], [100, 0], [100, 100]], 0.75);
+  check(half.x === 100 && half.y === 50, '道の上の割合の位置', JSON.stringify(half));
+  const bundled = JSON.parse((await import('node:fs')).readFileSync(new URL('../../assets/stage-maps/walk.json', import.meta.url), 'utf8'));
+  const metaB = JSON.parse((await import('node:fs')).readFileSync(new URL('../../assets/stage-maps/meta.json', import.meta.url), 'utf8'));
+  const keysW = Object.keys(metaB.maps), bad = keysW.filter(k => { const b = bundled.maps[k]; if (!b) return true; const ww = Wk.buildWalk(b); const sp = metaB.maps[k].spawns || {}; return [sp.yellow, sp.blue].some(s => s && !Wk.walkableAt(ww, s.x, s.y)); });
+  check(keysW.length === 125 && bad.length === 0, '同梱の通れる床は全部の地図にあり、リスポーン地点は床の上', bad.join(','));
+}
+
 // 10. 同梱のステージ地図（全 25 ステージ × 5 ルール）
 {
   const dir = new URL('../../assets/stage-maps/', import.meta.url), fs = await import('node:fs');

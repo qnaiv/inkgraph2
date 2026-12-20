@@ -80,6 +80,12 @@ function loadTrackMod() {
   }
   return trackPromise;
 }
+// 通れる床（walk.js もアプリと同じもの）
+let walkPromise = null;
+function loadWalkMod() {
+  if (!walkPromise) walkPromise = (async () => { for (const p of [path.join(HERE, 'walk.js'), path.join(HERE, '..', '..', 'web', 'src', 'walk.js')]) if (fs.existsSync(p)) return import(pathToFileURL(p).href); throw new Error('walk.js が見つかりません'); })();
+  return walkPromise;
+}
 const SIDE_FILE_RE = /^[0-9A-Za-z_]{1,120}\.json$/;
 const safeId = id => String(id).replace(/[^0-9A-Za-z]/g, '_'); // fix_pack.js と同じ
 function loadSidecar(id) {
@@ -247,6 +253,19 @@ function stageMapsDir() {
 }
 let bundledMeta;
 const bundledMetaOf = key => { if (bundledMeta === undefined) { try { bundledMeta = JSON.parse(fs.readFileSync(path.join(stageMapsDir(), 'meta.json'), 'utf8')); } catch { bundledMeta = null; } } return bundledMeta && bundledMeta.v === MAP_META_VERSION && bundledMeta.maps ? bundledMeta.maps[key] || null : null; };
+// ---- D147: 通れる床の地図。同梱の walk.json（地図から作った升）＋同梱の links.json（みんなで使う通り道）＋手元の直し（ai-export/walk/<鍵>.json） ----
+const walkFixDir = () => path.join(exportDir(), 'walk');
+const walkFixFile = key => path.join(walkFixDir(), `${key}.json`);
+let bundledWalk;
+function bundledWalkOf(key) {
+  if (bundledWalk === undefined) { try { const d = stageMapsDir(); bundledWalk = { walk: JSON.parse(fs.readFileSync(path.join(d, 'walk.json'), 'utf8')), links: (() => { try { return JSON.parse(fs.readFileSync(path.join(d, 'links.json'), 'utf8')); } catch { return { links: {} }; } })() }; } catch { bundledWalk = null; } }
+  if (!bundledWalk || !bundledWalk.walk.maps || !bundledWalk.walk.maps[key]) return null;
+  return { rle: bundledWalk.walk.maps[key], links: (bundledWalk.links.links && bundledWalk.links.links[key]) || [] };
+}
+const readWalkFixes = key => { try { const j = JSON.parse(fs.readFileSync(walkFixFile(key), 'utf8')); return Array.isArray(j.fixes) ? j.fixes : []; } catch { return []; } };
+const writeWalkFixes = (key, fixes) => { fs.mkdirSync(walkFixDir(), { recursive: true }); writeAtomic(walkFixFile(key), JSON.stringify({ key, note: 'Claude や人が分析しながら書き足した、通れる床の直し（web/src/walk.js の buildWalk）。取り消しは status: removed', fixes }, null, 1)); };
+async function walkFor(key) { const b = bundledWalkOf(key); if (!b) return null; const W = await loadWalkMod(); return W.buildWalk(b.rle, b.links, readWalkFixes(key)); }
+
 /** 地図画像（MINI）を手元に置く。アプリに同梱した WebP を、同梱の ffmpeg で PNG にして ai-export/maps/ に置く（この MCP は node だけで動き、WebP を読めないため。ネットには取りに行かない）。
  *  升目とリスポーン地点は、同梱の meta.json（元の PNG から求めたもの）を使う。手元にだけある画像は、ここで一度だけ求めて残す */
 async function ensureMap(key, T) {
@@ -406,6 +425,35 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, points: { type: 'boolean', description: 'true で点も全部返す（既定は要約だけ）' } }, required: ['id'], additionalProperties: false }
   },
   {
+    name: 'add_walk_fix',
+    description: 'D147 通れる床の地図を直す（このPCの ai-export/walk/ に書き足す。次の save_track と「移動」の線から使う）。試合を読んでいて、地図の上では通れない所を通ったと分かったとき（インクレールに乗っていた・ジャンプ台で飛んだ・段差を飛び降りた・床と見なされていない所に立っていた）や、通れると見なされている所が実は通れないと分かったときに使う。kind: rail（インクレール、from→to、既定は両方向）／jump（ジャンプ台、from→to、片道）／drop（段差の飛び降り、from→to、片道）／floor（at のまわり radius 升を通れる所に）／block（at のまわりを通れない所に）。根拠として、気づいた試合の id と秒、何を見たかの note を必ず残す。間違いは remove_walk_fix で取り消す。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: '根拠の試合（get_match の id）。この試合のステージ・ルールの地図を直す' },
+        t: { type: 'number', description: '根拠の時刻（バトル開始からの秒）' },
+        kind: { type: 'string', enum: ['rail', 'jump', 'drop', 'floor', 'block'] },
+        from: { type: 'string', description: 'rail・jump・drop の始まりの升目（get_stage_map の升目。"K12" か "K12@0.2,0.8"）' },
+        to: { type: 'string', description: 'rail・jump・drop の終わりの升目' },
+        at: { type: 'string', description: 'floor・block の真ん中の升目' },
+        radius: { type: 'number', minimum: 0.25, maximum: 4, description: 'floor・block の半径（升の数。既定 1）' },
+        oneway: { type: 'boolean', description: 'rail を片道にするとき true（jump・drop は既定で片道）' },
+        note: { type: 'string', description: '何を見てそう判断したか（例: 「1:32 のコマでインクレールに乗って中央の高台へ」）' }
+      },
+      required: ['id', 't', 'kind', 'note'], additionalProperties: false
+    }
+  },
+  {
+    name: 'list_walk_fixes',
+    description: 'D147 通れる床の地図への直しの一覧（取り消したものも含む）。id（試合）か stage と rule で地図を選ぶ。見直して、間違いは remove_walk_fix で取り消す。',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, stage: { type: 'string' }, rule: { type: 'string' } }, additionalProperties: false }
+  },
+  {
+    name: 'remove_walk_fix',
+    description: 'D147 通れる床の地図への直しを取り消す（消さずに status: removed の印と理由を残すので、あとで見直せる）。',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: '試合の id（その地図を選ぶ）' }, stage: { type: 'string' }, rule: { type: 'string' }, fix_id: { type: 'string' }, reason: { type: 'string' } }, required: ['fix_id', 'reason'], additionalProperties: false }
+  },
+  {
     name: 'list_truth',
     description: '正解データ（人が「修正済み」にした試合。デス・キル・スペシャルの正しい時刻と、直した後のルール・ステージなど）の一覧を新しい順に返す。検出の精度を測る・直すときの物差し。各行に、正しい回数（counts）、ソフトの誤検出の数（false_positives）・見逃しの数（misses）、人が直した結果画面の項目（result_fixes）が付く。要修正パック（ZIP）は要らない。',
     inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 200, description: '既定 50' }, rule: { type: 'string', description: 'ルールで絞る（直した後の値）' } }, additionalProperties: false }
@@ -551,10 +599,36 @@ async function callTool(name, args = {}) {
       }
       const tr = T.normalizeTrack(T.mergeHuman(prev, raw));
       const rejected = tr.rejected; delete tr.rejected;
+      // 通れる床に合わせる: 場外などに置いた推定点は近くの床へ寄せ、床の道で速すぎる点は自信を下げる（確かな点・人が直した点は動かさない）
+      let fit = null;
+      const walk = await walkFor(key);
+      if (walk && tr.points.length) {
+        const W = await loadWalkMod(); fit = W.fitToFloor(tr.points, walk, { deaths: r.deaths || [] });
+        tr.points = fit.points.map(p => p.snapped ? { ...p, cell: T.xyToCell(p.x, p.y, tr.grid), zone: T.zoneAt(p.x, p.y, tr.spawn) } : p);
+      }
       if (!tr.points.length) return fail(`点が 1 つも読めませんでした。cell は get_stage_map の升目（例 K12）で渡してください${rejected ? `（読めなかった: ${rejected.join(', ')}）` : ''}`);
       writeAtomic(trackFile(r.id), JSON.stringify(tr));
       const sum = T.summarizeTrack(tr, { battle_sec: num(r.battle_sec), deaths: r.deaths || [], kills: r.kills || [], alive_series: r.alive_series || null });
-      return text(pretty({ saved: trackFile(r.id), points: tr.points.length, rejected: rejected || [], summary: sum, note: 'InkGraph の試合の詳細の「移動」で見られます。人が点を直すと、次に記録しても直した点が残ります' }));
+      return text(pretty({ saved: trackFile(r.id), points: tr.points.length, rejected: rejected || [], floor: fit ? { snapped: fit.snapped, too_fast: fit.slowed, snapped_at: tr.points.filter(p => p.snapped).map(p => p.t).slice(0, 30), too_fast_at: tr.points.filter(p => p.too_fast).map(p => p.t).slice(0, 30) } : null, summary: sum, note: 'InkGraph の試合の詳細の「移動」で見られます。人が点を直すと、次に記録しても直した点が残ります。floor.snapped は床でない所に置いて近くの床へ寄せた点、too_fast は床の道では間に合わない点（自信を半分にした）。寄せた所が実は通れる（インクレール・段差など）なら add_walk_fix で通れる地図を直す' }));
+    }
+    if (name === 'add_walk_fix') {
+      const { T, key } = await mapTarget({ id: args.id }), map = await ensureMap(key, T), W = await loadWalkMod();
+      if (!W.FIX_KINDS.includes(args.kind)) return fail('kind は rail・jump・drop・floor・block のどれか');
+      const xy = c => (c ? T.cellToXY(String(c), map.grid) : null), fix = { id: `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, kind: args.kind, by: 'claude', added: new Date().toISOString(), status: 'active', note: String(args.note || '').slice(0, 300), evidence: { match: String(args.id), t: num(args.t) } };
+      if (['rail', 'jump', 'drop'].includes(args.kind)) { fix.from = xy(args.from); fix.to = xy(args.to); if (!fix.from || !fix.to) return fail('rail・jump・drop は from と to の升目が要ります'); if (args.oneway !== undefined) fix.oneway = !!args.oneway; }
+      else { fix.at = xy(args.at); if (!fix.at) return fail('floor・block は at の升目が要ります'); fix.radius = Math.round((Number(args.radius) || 1) * map.grid.cell); }
+      const fixes = readWalkFixes(key); fixes.push(fix); writeWalkFixes(key, fixes);
+      return text(pretty({ key, added: fix, active: fixes.filter(f => f.status !== 'removed').length, note: '次の save_track と、アプリの「移動」の線から使われます。間違いなら remove_walk_fix で取り消せます' }));
+    }
+    if (name === 'list_walk_fixes' || name === 'remove_walk_fix') {
+      const { T, key } = await mapTarget({ id: args.id, stage: args.stage, rule: args.rule }), map = await ensureMap(key, T), fixes = readWalkFixes(key);
+      if (name === 'remove_walk_fix') {
+        const f = fixes.find(x => x.id === args.fix_id); if (!f) return fail(`直し ${args.fix_id} が見つかりません（list_walk_fixes で確かめる）`);
+        f.status = 'removed'; f.removed = new Date().toISOString(); f.removed_reason = String(args.reason || '').slice(0, 300); writeWalkFixes(key, fixes);
+        return text(pretty({ key, removed: f.id, active: fixes.filter(x => x.status !== 'removed').length }));
+      }
+      const cellOf = p => (p ? T.xyToCell(p.x, p.y, map.grid) : null);
+      return text(pretty({ key, count: fixes.length, active: fixes.filter(f => f.status !== 'removed').length, fixes: fixes.map(f => ({ id: f.id, kind: f.kind, status: f.status, from: cellOf(f.from), to: cellOf(f.to), at: cellOf(f.at), radius_cells: f.radius ? Math.round(f.radius / map.grid.cell * 100) / 100 : undefined, oneway: f.oneway, note: f.note, evidence: f.evidence, by: f.by, added: f.added, removed_reason: f.removed_reason })), shared: (bundledWalkOf(key) || { links: [] }).links.length }));
     }
     if (name === 'get_track') {
       const r = needRecord(args.id), T = await loadTrackMod(), tr = readTrack(r.id);

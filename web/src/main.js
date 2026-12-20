@@ -3,6 +3,7 @@ import { Session, listDevices } from './session.js';
 import { ScannerLive } from './scanner_live.js';
 import { scannerPanelHTML, readingFor } from './scanner_view.js';
 import { mountTrackView, trackHintHTML } from './track_view.js';
+import { buildWalk } from './walk.js';
 import { stageKey } from './track.js';
 import { renderTimeline, LEGEND } from './timeline.js';
 import { assistEstimate, assistText, ASSIST_NOTE, detected, effective, resultOf, accuracy, KINDS, RESULT_FIELDS, SP_LABEL, DEATH_TAGS, countBucket, BUCKETS, mss, pct, resultStatus, resultSourceLabel, frameStepForState, specialIntervals, specialStats, isVerificationMatch, ownMatches, MATCH_TYPE_LABEL, POWER_STATUS_LABEL, MATCH_TYPE_OPTIONS, RULE_OPTIONS, parseTrendFilter, trendFilterToQuery, filterTrendMatches, sampleTier, powerBreakdown, stageRuleRows, sortStageRows, candidateShortage, enemyWeaponRows, enemyPresenceRows, unknownIconGroups } from './analysis.js';
@@ -2069,7 +2070,7 @@ PAGES.match = async () => {
     const ev = effective(m), rel = k => ev.filter(e => e.kind === k).map(e => Math.round((e.t - b0) * 10) / 10);
     slot.classList.remove('muted'); slot.style.fontSize = '';
     trackApi = mountTrackView(slot, {
-      track, mapUrl: map && map.ok ? map.dataUrl : null, battleSec: m.battle[1] - b0,
+      track, mapUrl: map && map.ok ? map.dataUrl : null, battleSec: m.battle[1] - b0, walk: map && map.ok && map.walk ? buildWalk(map.walk.rle, map.walk.links, map.walk.fixes) : null,
       alive: rd && rd.alive_series, deaths: rd && rd.deaths ? rd.deaths : rel('death'), kills: rd && rd.kills ? rd.kills : rel('kill'),
       specials: rd && rd.special_intervals ? rd.special_intervals.filter(i => Number.isFinite(i.activated_at)).map(i => i.activated_at) : rel('special'),
       save: t => window.inkgraphDesktop.trackWrite(m.id, t),

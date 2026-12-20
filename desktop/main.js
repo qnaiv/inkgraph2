@@ -140,11 +140,19 @@ ipcMain.handle('track:write', (_e, id, track) => {
 });
 // 地図は全ステージ分をアプリに同梱している（assets/stage-maps の WebP。sendou-ink/assets の planner-maps から作った。ネットには取りに行かない）
 const stageMapsDir = () => (app.isPackaged ? path.join(process.resourcesPath, 'mcp', 'stage-maps') : path.join(__dirname, '..', 'assets', 'stage-maps'));
+// 通れる床（D147）: 同梱の walk.json・links.json と、手元の直し（ai-export/walk/<鍵>.json）。アプリは web/src/walk.js の buildWalk で重ねる
+let walkBundle;
+function walkDataOf(key) {
+  if (walkBundle === undefined) { try { walkBundle = { walk: JSON.parse(fs.readFileSync(path.join(stageMapsDir(), 'walk.json'), 'utf8')), links: (() => { try { return JSON.parse(fs.readFileSync(path.join(stageMapsDir(), 'links.json'), 'utf8')).links || {}; } catch { return {}; } })() }; } catch { walkBundle = null; } }
+  if (!walkBundle || !walkBundle.walk.maps || !walkBundle.walk.maps[key]) return null;
+  let fixes = []; try { fixes = JSON.parse(fs.readFileSync(path.join(aiDir(), 'walk', `${key}.json`), 'utf8')).fixes || []; } catch { /* 直しはまだ無い */ }
+  return { rle: walkBundle.walk.maps[key], links: walkBundle.links[key] || [], fixes };
+}
 ipcMain.handle('track:map', async (_e, key) => {
   if (!MAP_KEY_RE.test(String(key))) return { ok: false, reason: 'bad-key' };
   try {
     const webp = path.join(stageMapsDir(), `${key}-MINI.webp`);
-    if (fs.existsSync(webp)) return { ok: true, dataUrl: 'data:image/webp;base64,' + fs.readFileSync(webp).toString('base64') };
+    if (fs.existsSync(webp)) return { ok: true, dataUrl: 'data:image/webp;base64,' + fs.readFileSync(webp).toString('base64'), walk: walkDataOf(key) };
     const png = path.join(aiDir(), 'maps', `${key}-MINI.png`); // 同梱が無いときだけ、MCP が作った PNG を使う
     if (fs.existsSync(png)) return { ok: true, dataUrl: 'data:image/png;base64,' + fs.readFileSync(png).toString('base64') };
     return { ok: false, reason: 'no-map' };

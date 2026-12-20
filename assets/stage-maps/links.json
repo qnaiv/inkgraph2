@@ -1,0 +1,5 @@
+{
+ "v": 1,
+ "note": "ステージごとの通り道（インクレール rail・ジャンプ台 jump・段差の飛び降り drop）と、通れる floor／通れない block の塗り。鍵は <ステージ id>-<ルール>。形は web/src/walk.js の buildWalk を見る。分析で見つけた直しは、まず手元の ai-export/walk/ に書き、確かめてからここへ移す",
+ "links": {}
+}

@@ -50,6 +50,10 @@
         "to": "mcp/track.js"
       },
       {
+        "from": "../web/src/walk.js",
+        "to": "mcp/walk.js"
+      },
+      {
         "from": "mcp/png_grid.mjs",
         "to": "mcp/png_grid.mjs"
       },
