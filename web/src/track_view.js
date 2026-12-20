@@ -2,7 +2,7 @@
 // 線の色は人数差（緑＝有利・赤＝不利・白＝同数）。× デス・★ キル・◆ スペシャル。点はドラッグで直せる（直した点は人の点になり、Claude が記録し直しても残る）。
 // 時刻のつまみは録画と連動する（デスクトップ版で録画がある試合）。
 // 2026-12-20: 録画と連動するときは「ここまで」表示が既定。再生に合わせて軌跡がのび、デス・キル・スペシャルの印がその場所に付く（直後の 3 秒は大きく名前つき）。
-import { ZONES, normalizeTrack, posAt, manAt, xyToCell, zoneAt, viewBoxFor } from './track.js';
+import { ZONES, normalizeTrack, posAt, manAt, xyToCell, zoneAt, viewBoxFor, markPos, spreadMarks } from './track.js';
 import { mss } from './analysis.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -29,7 +29,7 @@ export function mountTrackView(el, opts) {
     <div class="muted" style="font-size:var(--fs-xs);margin-bottom:4px">線の色: <span style="color:${MAN_COLOR.up}">■</span> 人数有利・<span style="color:${MAN_COLOR.down}">■</span> 人数不利・<span style="color:${MAN_COLOR.even}">■</span> 同数（Scanner の読み）。● ＝地図で見た点・直した点、○ ＝コマから推定した点（薄いほど自信なし）。赤い× デス・黄色い★ キル・紫の◆ スペシャル（起きた場所に付きます）。点はドラッグで直せます。</div>
     <svg class="track-map" viewBox="${vb.join(' ')}" style="width:100%;max-height:520px;background:#111;border-radius:6px;touch-action:none;user-select:none">
       ${opts.mapUrl ? `<image href="${esc(opts.mapUrl)}" x="0" y="0" width="1920" height="1080" preserveAspectRatio="none"/>` : ''}
-      <g class="tv-spawn"></g><g class="tv-trail"></g><g class="tv-pts"></g><g class="tv-marks"></g><g class="tv-seen"></g><g class="tv-cur"></g>
+      <g class="tv-spawn"></g><g class="tv-trail"></g><g class="tv-pts"></g><g class="tv-cur"></g><g class="tv-seen"></g><g class="tv-marks"></g>
     </svg>
     <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
       <input type="range" class="tv-slider" min="0" max="${end}" step="0.5" value="0" style="flex:1;min-width:200px">
@@ -58,14 +58,21 @@ export function mountTrackView(el, opts) {
   };
   // 印: 丸い札に記号。直後 3 秒は大きく、名前つき
   const MARK = { death: { sym: '×', col: '#ef4444', ja: 'デス' }, kill: { sym: '★', col: '#eab308', ja: 'キル' }, special: { sym: '◆', col: '#a855f7', ja: 'スペシャル' } };
-  const markAt = (t, kind) => {
-    const p = posAt(track, t - 1, { deaths }) || posAt(track, t, { deaths }); if (!p) return '';
-    const k = MARK[kind], fresh = cur >= t && cur - t <= 3, r = g.cell * (fresh ? 0.75 : 0.5);
-    return `<g><title>${mss(t)} ${k.ja}</title><circle cx="${p.x}" cy="${p.y}" r="${r.toFixed(1)}" fill="${k.col}" stroke="#000" stroke-width="${(r * 0.15).toFixed(1)}"/>`
-      + `<text x="${p.x}" y="${p.y}" text-anchor="middle" dominant-baseline="central" font-size="${(r * 1.3).toFixed(0)}" font-weight="700" fill="#fff">${k.sym}</text>`
-      + (fresh ? `<text x="${p.x}" y="${(p.y - r * 1.5).toFixed(1)}" text-anchor="middle" font-size="${(g.cell * 0.6).toFixed(0)}" font-weight="700" fill="#fff" stroke="#000" stroke-width="${(g.cell * 0.1).toFixed(1)}" paint-order="stroke">${k.ja}</text>` : '') + '</g>';
+  // 印の場所は、全部の出来事についてはじめに一度だけ決める（重なる印は少しずらす。表示を切り替えても印が跳ねないように）
+  let marks = [];
+  const layoutMarks = () => {
+    const raw = [['death', deaths], ['kill', kills], ['special', specials]].flatMap(([kind, ts]) => ts.map(t => ({ t, kind, ...(markPos(track, t, kind, deaths) || {}) })))
+      .filter(m => Number.isFinite(m.x)).sort((a, b) => a.t - b.t);
+    marks = spreadMarks(raw, g.cell * 0.9);
   };
-  const marksHTML = () => [['death', deaths], ['kill', kills], ['special', specials]].flatMap(([kind, ts]) => ts.filter(shown).map(t => markAt(t, kind))).join('');
+  const markHTML = m => {
+    const k = MARK[m.kind], fresh = cur >= m.t && cur - m.t <= 3, r = g.cell * (fresh ? 0.75 : 0.45);
+    return `<g><title>${mss(m.t)} ${k.ja}</title><circle cx="${m.x}" cy="${m.y}" r="${r.toFixed(1)}" fill="${k.col}" stroke="#000" stroke-width="${(r * 0.15).toFixed(1)}"/>`
+      + `<text x="${m.x}" y="${m.y}" text-anchor="middle" dominant-baseline="central" font-size="${(r * 1.3).toFixed(0)}" font-weight="700" fill="#fff">${k.sym}</text>`
+      + (fresh ? `<text x="${m.x}" y="${(m.y - r * 1.5).toFixed(1)}" text-anchor="middle" font-size="${(g.cell * 0.6).toFixed(0)}" font-weight="700" fill="#fff" stroke="#000" stroke-width="${(g.cell * 0.1).toFixed(1)}" paint-order="stroke">${k.ja}</text>` : '') + '</g>';
+  };
+  // 起きたばかりの印（大きく名前つき）は最後に描いて、ほかの印より上に出す
+  const marksHTML = () => { const vis = marks.filter(m => shown(m.t)), fresh = m => cur >= m.t && cur - m.t <= 3; return [...vis.filter(m => !fresh(m)), ...vis.filter(fresh)].map(markHTML).join(''); };
   // 時刻が動くたびに全部を描き直さないよう、見えるものが変わったときだけ描き直す
   const visKey = () => { if (mode === 'all') return 'all'; const c = ts => ts.filter(shown).length, fr = ts => ts.filter(t => cur >= t && cur - t <= 3).length;
     return [mode, track.points.filter(p => shown(p.t)).length, c(deaths), c(kills), c(specials), fr(deaths), fr(kills), fr(specials)].join(','); };
@@ -122,14 +129,14 @@ export function mountTrackView(el, opts) {
     if (Math.hypot(p.x - old.x, p.y - old.y) < 3) return;
     const pts = track.points.slice(); pts[d.i] = { ...old, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, src: 'human', conf: 1, cell: xyToCell(p.x, p.y, g), zone: zoneAt(p.x, p.y, track.spawn) };
     track = normalizeTrack({ ...track, points: pts, updated: new Date().toISOString() });
-    draw(); drawBands();
+    layoutMarks(); draw(); drawBands();
     if (!opts.save) return;
     msg.textContent = '保存中…';
     const r = await opts.save(track).catch(err => ({ ok: false, reason: String(err && err.message || err) }));
     msg.textContent = r && r.ok ? `${mss(old.t)} の点を直して保存しました（次に Claude が記録し直しても残ります）` : `保存できませんでした: ${r && r.reason || ''}`;
   });
 
-  draw(); drawBands(); drawPlay();
+  layoutMarks(); draw(); drawBands(); drawPlay();
   return { setTime: t => { if (!dragging) setTime(t, false); } };
 }
 export { ZONES };

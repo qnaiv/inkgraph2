@@ -107,6 +107,20 @@ check(eq([...mp(py, px)], [0, 230, 255]), '升目の画像に見つけたリス�
   check(edge[0] === 0 && edge[1] === 0 && edge[2] === 1920 && edge[3] === 1080, '表示範囲は地図の外に出さない', JSON.stringify(edge));
 }
 
+// 11. 印の場所（デスの印が抜けない・重ならない）
+{
+  const tr = T.normalizeTrack({ grid: { x0: 400, y0: 200, cols: 20, rows: 14, cell: 48 }, spawn: { own: { x: 560, y: 900 }, enemy: { x: 1360, y: 150 } }, points: [{ t: 10, x: 700, y: 500 }, { t: 12, x: 720, y: 480 }, { t: 20, x: 560, y: 900 }] });
+  const d = T.markPos(tr, 13.8, 'death', [13.8]);
+  check(d && d.x === 720 && d.y === 480, 'デスの印は、場所が補えなくても直前の点（5 秒以内）に付ける', JSON.stringify(d));
+  check(T.markPos(tr, 18.5, 'death', [18.5]) === null, 'デスの直前の点が 5 秒より前なら印を付けない（場所が分からない）');
+  const k = T.markPos(tr, 14.5, 'kill', [13.8]);
+  check(k === null, 'キルの印はデスをまたいだ点に付けない', JSON.stringify(k));
+  check(eq(T.markPos(tr, 11, 'kill', []), { x: 700, y: 500 }), 'ふつうは出来事の 1 秒前の位置（前後の点から補う）に付ける');
+  const sp = T.spreadMarks([{ x: 800, y: 500 }, { x: 800, y: 500 }, { x: 805, y: 502 }, { x: 1200, y: 300 }], 43);
+  const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) >= 42.9;
+  check(far(sp[0], sp[1]) && far(sp[0], sp[2]) && far(sp[1], sp[2]) && sp[0].x === 800 && !sp[0].moved && sp[3].x === 1200 && !sp[3].moved, '重なる印は少しずらし、離れた印はそのまま', JSON.stringify(sp));
+}
+
 // 10. 同梱のステージ地図（全 25 ステージ × 5 ルール）
 {
   const dir = new URL('../../assets/stage-maps/', import.meta.url), fs = await import('node:fs');

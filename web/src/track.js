@@ -103,6 +103,42 @@ export function viewBoxFor(track) {
   return [x0, y0, x1 - x0, y1 - y0];
 }
 
+/** D147: 出来事（デス・キル・スペシャル）の印を置く場所。posAt で決まらないときは、
+ *  デスは直前の点（5 秒以内。やられる前にいた場所）、キル・スペシャルは前後いちばん近い点（3 秒以内、デスはまたがない）を使う */
+export function markPos(track, t, kind, deaths = []) {
+  const p = posAt(track, t - 1, { deaths }) || posAt(track, t, { deaths });
+  if (p) return { x: p.x, y: p.y };
+  const ps = (track && track.points) || [];
+  if (kind === 'death') { const q = [...ps].reverse().find(q => q.t <= t && t - q.t <= 5); return q ? { x: q.x, y: q.y } : null; }
+  let best = null;
+  for (const q of ps) {
+    const d = Math.abs(q.t - t); if (d > 3) continue;
+    const a = Math.min(q.t, t), b = Math.max(q.t, t); if (deaths.some(x => x > a && x < b)) continue;
+    if (!best || d < best.d) best = { d, x: q.x, y: q.y };
+  }
+  return best ? { x: best.x, y: best.y } : null;
+}
+
+/** D147: 印が重ならないよう、近すぎる印を少しずらす（時刻順に置き、先に置いた印との間が minDist 未満なら周りの空いた所へ）。
+ *  items: [{x, y, ...}] → 同じ並びで x, y をずらした写し */
+export function spreadMarks(items, minDist) {
+  const placed = [];
+  return items.map(it => {
+    if (!Number.isFinite(it.x) || !Number.isFinite(it.y)) return it;
+    const free = (x, y) => placed.every(p => Math.hypot(p.x - x, p.y - y) >= minDist - 1e-6);
+    let x = it.x, y = it.y;
+    if (!free(x, y)) {
+      outer: for (let ring = 1; ring <= 4; ring++) for (let k = 0; k < 6 * ring; k++) {
+        const a = (k / (6 * ring)) * Math.PI * 2, nx = it.x + Math.cos(a) * minDist * ring, ny = it.y + Math.sin(a) * minDist * ring;
+        if (free(nx, ny)) { x = nx; y = ny; break outer; }
+      }
+    }
+    x = Math.round(x * 10) / 10; y = Math.round(y * 10) / 10;
+    placed.push({ x, y });
+    return { ...it, x, y, moved: x !== it.x || y !== it.y };
+  });
+}
+
 export function mergeHuman(prev, next) {
   const keep = prev && Array.isArray(prev.points) ? prev.points.filter(p => p.src === 'human') : [];
   return keep.length ? { ...next, points: [...(next.points || []), ...keep] } : next;
