@@ -1,0 +1,19 @@
+{
+  "name": "inkgraph-scanner",
+  "version": "0.1.0",
+  "private": true,
+  "description": "InkGraph に同梱する sendou.ink Scanner（AGPL-3.0）。ビルドした結果（web/public/scanner/worker.js・scanner/dist/inkgraph-scanner.mjs）はリポジトリに入れてあるので、アプリを動かすだけならここで npm を入れる必要はない",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check",
+    "vendor": "node tools/vendor.mjs",
+    "assets": "node tools/convert-assets.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "remeda": "2.62.4",
+    "sharp": "0.35.6"
+  }
+}

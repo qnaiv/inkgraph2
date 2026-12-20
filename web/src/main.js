@@ -1,5 +1,7 @@
 import * as db from './db.js';
 import { Session, listDevices } from './session.js';
+import { ScannerLive } from './scanner_live.js';
+import { scannerPanelHTML, readingFor } from './scanner_view.js';
 import { renderTimeline, LEGEND } from './timeline.js';
 import { assistEstimate, assistText, ASSIST_NOTE, detected, effective, resultOf, accuracy, KINDS, RESULT_FIELDS, SP_LABEL, DEATH_TAGS, countBucket, BUCKETS, mss, pct, resultStatus, resultSourceLabel, frameStepForState, specialIntervals, specialStats, isVerificationMatch, ownMatches, MATCH_TYPE_LABEL, POWER_STATUS_LABEL, MATCH_TYPE_OPTIONS, RULE_OPTIONS, parseTrendFilter, trendFilterToQuery, filterTrendMatches, sampleTier, powerBreakdown, stageRuleRows, sortStageRows, candidateShortage, enemyWeaponRows, enemyPresenceRows, unknownIconGroups } from './analysis.js';
 import { b64bytes } from './core/img.js';
@@ -92,6 +94,7 @@ window.inkgraph = {
   db,
   VR,
   Session,
+  ScannerLive,
   analysis: AN,
   capacity: CP,
   feedback: FB,
@@ -506,6 +509,7 @@ PAGES.live = async () => {
           <span id="saved">保存した試合：<b class="num">${savedMatches.length}</b>件</span>
           <a href="#list" class="link-accent" id="to-list">試合一覧へ →</a>
         </div>
+        <div id="live-scanner" hidden style="margin:var(--sp-2) 0;padding:var(--sp-3);border-radius:8px;background:var(--surface-2,rgba(255,255,255,.05))"></div>
       </div>
     </div>
   `;
@@ -594,6 +598,13 @@ PAGES.live = async () => {
       box.style.borderLeft = `4px solid ${info.result === 'WIN' ? 'var(--kill, #4ade80)' : info.result === 'LOSE' ? 'var(--death, #f87171)' : 'var(--border, #555)'}`;
       if (!resultLogged && info.result && (info.mode || final) && info.stage && (info.own || final)) { resultLogged = true; addEventRow('', '🏁', `結果: ${head}${ownTxt ? '（' + ownTxt + '）' : ''}`, null); }
     };
+    // D145: Scanner の読みを「この試合」に出す。次の試合が始まったあとに届いたら「前の試合」と断る
+    const showScanner = async id => {
+      const m = await db.getMatch(id), html = scannerPanelHTML(m), box = $('#live-scanner', page);
+      if (!box || !html) return;
+      const older = battleActive || savedIds.get(curOrd) !== id;
+      box.innerHTML = (older ? '<div class="muted" style="font-size:var(--fs-xs)">前の試合の読み</div>' : '') + html; box.hidden = false;
+    };
     // D77: 検出した数と、結果画面（公式アプリの表示）の数の突き合わせ。補正はしない。合わなければ ⚠（保存時に自動で要修正の印が付く）
     const showCompare = (det, own, final) => {
       const box = $('#live-compare', page); if (!box) return;
@@ -627,13 +638,16 @@ PAGES.live = async () => {
     session = new Session($('#v', page), {
       videoSaved: r => { try { addEventRow('', '🎬', `録画を保存: ${r.filename}（${r.where === 'folder' ? 'フォルダ「' + r.folder + '」' : 'ダウンロード' + (r.why ? '・理由: ' + r.why : '')}・${fmtBytes(r.bytes)}）`, null); } catch { /* ignore */ } },
       videoStatus: r => { try { addEventRow('', r.level === 'error' ? '⚠' : '🎬', r.msg, null); } catch { /* ignore */ } },
+      // D143: 同梱 Scanner のリアルタイム読み取りの状況
+      scannerStatus: r => { try { addEventRow('', r.level === 'error' ? '⚠' : '🔎', r.msg, null); } catch { /* ignore */ } },
+      scannerAttached: r => { showScanner(r.id).catch(e => console.warn('scanner panel failed', e)); try { const st = r.stats || {}; addEventRow('', r.ok ? '🔎' : '⚠', r.ok ? `Scanner: この試合を読みました${r.unbacked ? '（結果画面は読めず）' : ''}・1コマ平均 ${st.avg_ms ?? '-'}ms・毎秒 ${st.reads_per_s ?? '-'} コマ` : 'Scanner: この試合に重なる読みが見つかりませんでした', null); } catch { /* ignore */ } },
       event: e => {
         if (e.type === 'special_end') return;
         if (e.type === 'result_info') { showResult(e, false); showCompare({ kills: k, deaths: d, specials: sp }, e.own, false); return; }
         if (e.type === 'battle_discard') { pendingOrd = pendingOrd.filter(o => o !== curOrd); flags.delete(curOrd); curOrd = pendingOrd.length ? pendingOrd[pendingOrd.length - 1] : 0; flagUI(); }
         const tt = mss(e.t - t0);
         if (e.type === 'battle_start') {
-          t0 = e.t; k = d = sp = 0; estWp = 0.5; resultLogged = false; battleActive = true; { const cb = $('#live-compare', page); if (cb) cb.hidden = true; } curOrd = ++battleSeq; pendingOrd.push(curOrd); flagUI(); { const rb = $('#live-result', page); if (rb) rb.hidden = true; }
+          t0 = e.t; k = d = sp = 0; estWp = 0.5; resultLogged = false; battleActive = true; { const sb = $('#live-scanner', page); if (sb) sb.hidden = true; } { const cb = $('#live-compare', page); if (cb) cb.hidden = true; } curOrd = ++battleSeq; pendingOrd.push(curOrd); flagUI(); { const rb = $('#live-result', page); if (rb) rb.hidden = true; }
           const warn = $('#live-capture-warn', page); if (warn) warn.hidden = true;
           $('.live-stats-row', page)?.classList.remove('is-void');
           const spBox = $('#live-sp-ready', page); if (spBox) spBox.hidden = true;
@@ -723,12 +737,20 @@ PAGES.live = async () => {
       },
       match: rec => {
         savedCount++;
-        justSaved = true;
-        { const ord = pendingOrd.shift(); if (ord) { savedIds.set(ord, rec.id);
+        const ord = pendingOrd.shift();
+        // 次の試合が始まったあとで前の試合の保存が終わることがある。そのときは、今の試合の数字と状態表示を上書きしない
+        const older = !!ord && ord !== curOrd;
+        if (!older) justSaved = true;
+        { if (ord) { savedIds.set(ord, rec.id);
             if (rec.needs_fix && rec.needs_fix.auto && !flags.has(ord)) { flags.set(ord, new Set(rec.needs_fix.reasons || [])); flagUI(); const tt2 = mismatchText(rec.count_check); if (!battleActive) addEventRow('', '⚑', `検出と結果画面の数が合わないため、自動で要修正にしました${tt2 ? '：' + tt2 : ''}`, null); }
             else if (flags.get(ord)) applyFlag(ord).then(flagUI); } }
-        if (!battleActive && rec.count_check && rec.count_check.result) showCompare(rec.count_check.detected, rec.count_check.result, true);
-        if (!battleActive) { const rs = rec.result_screen || {}; showResult({ result: rs.result, mode: rs.mode ?? null, stage: rs.stage, match_type: rec.match_type, own: rs.own }, true); }
+        if (!older && !battleActive && rec.count_check && rec.count_check.result) showCompare(rec.count_check.detected, rec.count_check.result, true);
+        if (!older && !battleActive) { const rs = rec.result_screen || {}; showResult({ result: rs.result, mode: rs.mode ?? null, stage: rs.stage, match_type: rec.match_type, own: rs.own }, true); }
+        if (older) {
+          $('#saved', page).innerHTML = `保存した試合：<b class="num">${savedCount}</b>件`;
+          addEventRow('', '💾', '前の試合を保存しました', null);
+          return;
+        }
         const spBox = $('#live-sp-ready', page); if (spBox) spBox.hidden = true;
         $('#live-dot', page).className = 'status-dot-idle';
         $('#live-dot', page).style.background = 'var(--kill)';
@@ -977,6 +999,9 @@ PAGES.list = async () => {
           const pctRv = det.length ? Math.round((rv / det.length) * 100) : 0;
           const dtStr = m.created ? new Date(m.created).toLocaleString('ja-JP', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
 
+          const sr = readingFor(m);
+          const scLine = sr ? ['🔎 Scanner の読み', sr.stage, sr.weapon, sr.diag.pov_known ? `K+A ${sr.ka ?? '?'} / デス ${sr.deaths_result ?? '?'} / SP ${sr.specials_result ?? '?'}` : '結果画面は読めず'].filter(Boolean).join('・') : '';
+
           return `
             <div class="match-row click${m.remote ? ' is-remote' : ''}" data-id="${esc(m.id)}">
               <div class="match-row-col-res">
@@ -1019,6 +1044,7 @@ PAGES.list = async () => {
                 </div>
               </details>
             </div>
+            ${sr ? `<details class="card scanner-row" data-id="${esc(m.id)}" style="padding:var(--sp-2) var(--sp-4);margin:0"><summary class="muted" style="cursor:pointer;font-size:var(--fs-xs)">${esc(scLine)}（開くと全部出ます）</summary><div class="scanner-body"></div></details>` : ''}
           `;
         }).join('')}
       </div>
@@ -1039,6 +1065,11 @@ PAGES.list = async () => {
   });
 
   const fixExportBtn = $('#fix-export', page); if (fixExportBtn) fixExportBtn.onclick = () => showFixExportDialog();
+
+  // D145: 中身は開いたときに作る（試合が多くても一覧が重くならないように）
+  page.querySelectorAll('.scanner-row').forEach(el => {
+    el.addEventListener('toggle', () => { const body = $('.scanner-body', el); if (el.open && !body.innerHTML) body.innerHTML = scannerPanelHTML(ms.find(x => x.id === el.dataset.id)); });
+  });
 
   page.querySelectorAll('.row-menu').forEach(menu => {
     menu.addEventListener('click', e => e.stopPropagation());
@@ -1691,6 +1722,8 @@ PAGES.match = async () => {
         <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>タイムライン</span>${m.remote || !m.cands ? '' : '<label class="muted" style="font-size:var(--fs-xs);font-weight:400;display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" id="cand-tl"> 補正候補を表示</label>'}</div>
         <div id="tl"></div>
       </div>
+
+      ${m.scanner && m.scanner.match ? `<div class="card detail-timeline-card" id="scanner-card"><div class="card-title">Scanner の読み</div>${scannerPanelHTML(m)}</div>` : ''}
 
       <div class="card detail-events-card">
         <div class="evt-scroll">
