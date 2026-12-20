@@ -1730,7 +1730,9 @@ PAGES.match = async () => {
       ${window.inkgraphDesktop && window.inkgraphDesktop.trackRead && !m.remote ? '<div class="card detail-timeline-card" id="track-card"><div class="card-title">移動（マップ上の動き）</div><div id="track-slot" class="muted" style="font-size:var(--fs-xs)">読み込み中…</div></div>' : ''}
       </div>
 
-      <div class="card detail-events-card">
+      <div class="card detail-events-card" id="side-card">
+        <div class="side-tabs" id="side-tabs" style="display:none"><span class="pill-tabs"><button class="pill-tab" data-tab="trk" type="button">移動</button><button class="pill-tab" data-tab="evt" type="button">出来事</button></span></div>
+        <div class="trk-pane" id="trk-pane"></div>
         <div class="evt-scroll">
           <div class="card-title">出来事</div>
           <table class="table" id="etab"></table>
@@ -1987,6 +1989,16 @@ PAGES.match = async () => {
   const rcd = (m.recording && window.inkgraphDesktop && Number.isFinite(m.recording.t0)) ? m.recording : null;
   const recBox = $('#rec-box', page), recHome = recBox.parentNode, recHomeNext = recBox.nextSibling;
   let recVideo = null, recKeyHandler = null, placeRec = () => {};
+  // D147（2026-12-20、案A）: 録画がある画面では「移動」を録画の右（出来事の場所）に置き、「移動｜出来事」で切り替える。録画が無ければタイムラインの下のまま
+  const placeTrack = () => {
+    const slot = $('#track-slot', page), card = $('#track-card', page), side = $('#side-card', page), pane = $('#trk-pane', page), tabs = $('#side-tabs', page);
+    if (!slot || !card || !side) return;
+    const beside = $('#detail-body', page).classList.contains('has-rec') && slot.dataset.ready === '1';
+    if (beside) { pane.appendChild(slot); card.style.display = 'none'; tabs.style.display = ''; side.classList.add('has-track'); if (!side.dataset.tab) setSideTab('trk'); }
+    else { card.appendChild(slot); card.style.display = ''; tabs.style.display = 'none'; side.classList.remove('has-track', 'tab-trk'); delete side.dataset.tab; }
+  };
+  const setSideTab = tab => { const side = $('#side-card', page); side.dataset.tab = tab; side.classList.toggle('tab-trk', tab === 'trk'); side.querySelectorAll('.side-tabs .pill-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab)); };
+  page.querySelectorAll('#side-tabs .pill-tab').forEach(b => { b.onclick = () => setSideTab(b.dataset.tab); });
   const setVideoMode = on => { for (const sel of ['.review-video-wrap', '#still-cap', '#clip-box']) { const el = $(sel, page); if (el) el.style.display = on ? 'none' : ''; } recBox.style.display = on ? '' : 'none'; };
   const recSeekTo = (t, play) => { if (!recVideo) return; recVideo.currentTime = Math.max(0, t - rcd.t0); lastSeekTime = t; if (play) recVideo.play().catch(() => {}); };
   if (rcd) {
@@ -2025,7 +2037,10 @@ PAGES.match = async () => {
     const cap = $('#rec-cap', page);
     recVideo.ontimeupdate = () => { const t = rcd.t0 + recVideo.currentTime; lastSeekTime = t; cap.textContent = `${mss1(t)}（バトル開始から）`; if (tlEl && tlEl.setPlayhead) tlEl.setPlayhead(t); if (trackApi) trackApi.setTime(t - m.battle[0]); };
     recVideo.onloadedmetadata = () => { recSeekTo(Math.max(rcd.t0, m.battle[0]), false); };
-    recVideo.onerror = () => { recVideo = null; $('#detail-body', page).classList.remove('has-rec'); { const rt = $('#rv-title', page); if (rt) rt.textContent = '確認用の映像'; } $('#rec-top-card', page).style.display = 'none'; setVideoMode(false); recBox.style.display = ''; recBox.innerHTML = '<div class="muted">録画ファイルを開けません（移動・削除された可能性があります）。静止画で確認します。</div>'; showStill(lastSeekTime, Infinity); };
+    // D147（2026-12-20）: 再生中は毎コマ「移動」の時刻を進める（timeupdate は 1 秒に 4 回ほどなので、点が飛び飛びになる）
+    { let raf = 0; const v = recVideo; const tick = () => { if (recVideo !== v || v.paused || v.ended) { raf = 0; return; } if (trackApi) trackApi.setTime(rcd.t0 + v.currentTime - m.battle[0]); raf = requestAnimationFrame(tick); };
+      v.addEventListener('play', () => { if (!raf) raf = requestAnimationFrame(tick); }); }
+    recVideo.onerror = () => { recVideo = null; $('#detail-body', page).classList.remove('has-rec'); placeTrack(); { const rt = $('#rv-title', page); if (rt) rt.textContent = '確認用の映像'; } $('#rec-top-card', page).style.display = 'none'; setVideoMode(false); recBox.style.display = ''; recBox.innerHTML = '<div class="muted">録画ファイルを開けません（移動・削除された可能性があります）。静止画で確認します。</div>'; showStill(lastSeekTime, Infinity); };
     page.querySelectorAll('.rec-add').forEach(b => { b.onclick = () => page.querySelector(`.review-panel .add[data-k="${b.dataset.k}"]`)?.click(); }); // D96: レビューモードで、録画の下から、いま見ている時刻にキル・デス・スペシャルを追加
     page.querySelectorAll('.rec-step').forEach(b => { b.onclick = () => { if (!recVideo) return; recVideo.pause(); recVideo.currentTime = Math.max(0, recVideo.currentTime + parseFloat(b.dataset.d)); }; });
     $('#rec-speed', page).onchange = e => { if (recVideo) recVideo.playbackRate = +e.target.value; };
@@ -2060,6 +2075,7 @@ PAGES.match = async () => {
       save: t => window.inkgraphDesktop.trackWrite(m.id, t),
       seek: rcd ? t => recSeekTo(b0 + t, false) : null
     });
+    slot.dataset.ready = '1'; placeTrack();
   })();
 
   const showStill = (t, near = 15) => {
