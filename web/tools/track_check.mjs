@@ -107,5 +107,18 @@ check(eq([...mp(py, px)], [0, 230, 255]), '升目の画像に見つけたリス�
   check(edge[0] === 0 && edge[1] === 0 && edge[2] === 1920 && edge[3] === 1080, '表示範囲は地図の外に出さない', JSON.stringify(edge));
 }
 
+// 10. 同梱のステージ地図（全 25 ステージ × 5 ルール）
+{
+  const dir = new URL('../../assets/stage-maps/', import.meta.url), fs = await import('node:fs');
+  const meta = JSON.parse(fs.readFileSync(new URL('meta.json', dir), 'utf8')), keys = [];
+  for (let id = 0; id <= 24; id++) for (const m of ['SZ', 'TC', 'RM', 'CB', 'TW']) keys.push(`${id}-${m}`);
+  const missing = keys.filter(k => { try { const b = fs.readFileSync(new URL(`${k}-MINI.webp`, dir)); return b.toString('latin1', 0, 4) !== 'RIFF' || b.toString('latin1', 8, 12) !== 'WEBP'; } catch { return true; } });
+  check(missing.length === 0, '全ステージ・全ルールの地図（WebP）を同梱している', missing.join(','));
+  check(meta.v === G.MAP_META_VERSION && keys.every(k => meta.maps[k] && meta.maps[k].grid && meta.maps[k].grid.cell === 48), '同梱の meta.json は今の升目の作り方（版）で全部の地図の升目を持つ', `v ${meta.v}`);
+  const { STAGE, MODE } = await import('../src/scanner_reading.js');
+  const named = STAGE.flatMap(st => Object.values(MODE).map(rl => T.stageKey(st, rl)));
+  check(named.length === 125 && named.every(k => keys.includes(k)), 'ステージ名とルール名から決まる鍵は、どれも同梱の地図にある', String(named.length));
+}
+
 console.log(fails ? `\n${fails} 件失敗` : '\nすべて PASS');
 process.exit(fails ? 1 : 0);

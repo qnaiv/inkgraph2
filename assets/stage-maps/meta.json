@@ -1,0 +1,3882 @@
+{
+ "v": 2,
+ "source": "https://github.com/sendou-ink/assets/tree/main/assets/planner-maps",
+ "commit": "5387ccedfe23ded5a2b53ce8b75def4e9511e9d0",
+ "maps": {
+  "0-CB": {
+   "bounds": {
+    "x0": 468,
+    "y0": 52,
+    "x1": 1415,
+    "y1": 1004,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 462,
+    "y0": 48,
+    "cell": 48,
+    "cols": 20,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 569,
+     "y": 909
+    },
+    "blue": {
+     "x": 1351,
+     "y": 141
+    },
+    "estimated": null
+   }
+  },
+  "0-RM": {
+   "bounds": {
+    "x0": 468,
+    "y0": 52,
+    "x1": 1415,
+    "y1": 1004,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 462,
+    "y0": 48,
+    "cell": 48,
+    "cols": 20,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 569,
+     "y": 909
+    },
+    "blue": {
+     "x": 1351,
+     "y": 141
+    },
+    "estimated": null
+   }
+  },
+  "0-SZ": {
+   "bounds": {
+    "x0": 505,
+    "y0": 77,
+    "x1": 1415,
+    "y1": 1004,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 504,
+    "y0": 61,
+    "cell": 48,
+    "cols": 19,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 569,
+     "y": 909
+    },
+    "blue": {
+     "x": 1351,
+     "y": 141
+    },
+    "estimated": null
+   }
+  },
+  "0-TC": {
+   "bounds": {
+    "x0": 468,
+    "y0": 52,
+    "x1": 1415,
+    "y1": 1004,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 462,
+    "y0": 48,
+    "cell": 48,
+    "cols": 20,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 569,
+     "y": 909
+    },
+    "blue": {
+     "x": 1351,
+     "y": 141
+    },
+    "estimated": null
+   }
+  },
+  "0-TW": {
+   "bounds": {
+    "x0": 505,
+    "y0": 77,
+    "x1": 1415,
+    "y1": 1004,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 504,
+    "y0": 61,
+    "cell": 48,
+    "cols": 19,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 569,
+     "y": 909
+    },
+    "blue": {
+     "x": 1351,
+     "y": 141
+    },
+    "estimated": null
+   }
+  },
+  "1-CB": {
+   "bounds": {
+    "x0": 524,
+    "y0": 103,
+    "x1": 1420,
+    "y1": 1028,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 516,
+    "y0": 86,
+    "cell": 48,
+    "cols": 19,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 604,
+     "y": 916
+    },
+    "blue": {
+     "x": 1331,
+     "y": 167
+    },
+    "estimated": null
+   }
+  },
+  "1-RM": {
+   "bounds": {
+    "x0": 524,
+    "y0": 103,
+    "x1": 1420,
+    "y1": 1028,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 516,
+    "y0": 86,
+    "cell": 48,
+    "cols": 19,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 604,
+     "y": 916
+    },
+    "blue": {
+     "x": 1331,
+     "y": 167
+    },
+    "estimated": null
+   }
+  },
+  "1-SZ": {
+   "bounds": {
+    "x0": 524,
+    "y0": 103,
+    "x1": 1420,
+    "y1": 1028,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 516,
+    "y0": 86,
+    "cell": 48,
+    "cols": 19,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 604,
+     "y": 916
+    },
+    "blue": {
+     "x": 1331,
+     "y": 167
+    },
+    "estimated": null
+   }
+  },
+  "1-TC": {
+   "bounds": {
+    "x0": 524,
+    "y0": 64,
+    "x1": 1420,
+    "y1": 1032,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 516,
+    "y0": 44,
+    "cell": 48,
+    "cols": 19,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 604,
+     "y": 916
+    },
+    "blue": {
+     "x": 1331,
+     "y": 167
+    },
+    "estimated": null
+   }
+  },
+  "1-TW": {
+   "bounds": {
+    "x0": 524,
+    "y0": 64,
+    "x1": 1420,
+    "y1": 1032,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 516,
+    "y0": 44,
+    "cell": 48,
+    "cols": 19,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 604,
+     "y": 916
+    },
+    "blue": {
+     "x": 1331,
+     "y": 167
+    },
+    "estimated": null
+   }
+  },
+  "10-CB": {
+   "bounds": {
+    "x0": 464,
+    "y0": 198,
+    "x1": 1376,
+    "y1": 968,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 464,
+    "y0": 175,
+    "cell": 48,
+    "cols": 19,
+    "rows": 17,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 724,
+     "y": 858
+    },
+    "blue": {
+     "x": 1199,
+     "y": 262
+    },
+    "estimated": null
+   }
+  },
+  "10-RM": {
+   "bounds": {
+    "x0": 388,
+    "y0": 244,
+    "x1": 1494,
+    "y1": 940,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 365,
+    "y0": 232,
+    "cell": 48,
+    "cols": 24,
+    "rows": 15,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 491,
+     "y": 666
+    },
+    "blue": {
+     "x": 1430,
+     "y": 464
+    },
+    "estimated": null
+   }
+  },
+  "10-SZ": {
+   "bounds": {
+    "x0": 464,
+    "y0": 189,
+    "x1": 1452,
+    "y1": 968,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 454,
+    "y0": 171,
+    "cell": 48,
+    "cols": 21,
+    "rows": 17,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 724,
+     "y": 873
+    },
+    "blue": {
+     "x": 1193,
+     "y": 253
+    },
+    "estimated": null
+   }
+  },
+  "10-TC": {
+   "bounds": {
+    "x0": 456,
+    "y0": 189,
+    "x1": 1460,
+    "y1": 968,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 454,
+    "y0": 171,
+    "cell": 48,
+    "cols": 21,
+    "rows": 17,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 721,
+     "y": 873
+    },
+    "blue": {
+     "x": 1193,
+     "y": 253
+    },
+    "estimated": null
+   }
+  },
+  "10-TW": {
+   "bounds": {
+    "x0": 464,
+    "y0": 236,
+    "x1": 1456,
+    "y1": 972,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 456,
+    "y0": 220,
+    "cell": 48,
+    "cols": 21,
+    "rows": 16,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 532,
+     "y": 773
+    },
+    "blue": {
+     "x": 1387,
+     "y": 374
+    },
+    "estimated": null
+   }
+  },
+  "11-CB": {
+   "bounds": {
+    "x0": 468,
+    "y0": 56,
+    "x1": 1444,
+    "y1": 996,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 452,
+    "y0": 46,
+    "cell": 48,
+    "cols": 21,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 538,
+     "y": 840
+    },
+    "blue": {
+     "x": 1380,
+     "y": 160
+    },
+    "estimated": null
+   }
+  },
+  "11-RM": {
+   "bounds": {
+    "x0": 474,
+    "y0": 44,
+    "x1": 1447,
+    "y1": 1000,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 457,
+    "y0": 42,
+    "cell": 48,
+    "cols": 21,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 538,
+     "y": 839
+    },
+    "blue": {
+     "x": 1383,
+     "y": 164
+    },
+    "estimated": null
+   }
+  },
+  "11-SZ": {
+   "bounds": {
+    "x0": 468,
+    "y0": 56,
+    "x1": 1444,
+    "y1": 988,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 452,
+    "y0": 42,
+    "cell": 48,
+    "cols": 21,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 538,
+     "y": 839
+    },
+    "blue": {
+     "x": 1380,
+     "y": 161
+    },
+    "estimated": null
+   }
+  },
+  "11-TC": {
+   "bounds": {
+    "x0": 474,
+    "y0": 56,
+    "x1": 1442,
+    "y1": 984,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 454,
+    "y0": 40,
+    "cell": 48,
+    "cols": 21,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 538,
+     "y": 838
+    },
+    "blue": {
+     "x": 1378,
+     "y": 159
+    },
+    "estimated": null
+   }
+  },
+  "11-TW": {
+   "bounds": {
+    "x0": 444,
+    "y0": 56,
+    "x1": 1449,
+    "y1": 988,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 443,
+    "y0": 42,
+    "cell": 48,
+    "cols": 21,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 538,
+     "y": 838
+    },
+    "blue": {
+     "x": 1385,
+     "y": 162
+    },
+    "estimated": null
+   }
+  },
+  "12-CB": {
+   "bounds": {
+    "x0": 404,
+    "y0": 30,
+    "x1": 1512,
+    "y1": 1032,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 382,
+    "y0": 27,
+    "cell": 48,
+    "cols": 24,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 522,
+     "y": 921
+    },
+    "blue": {
+     "x": 1398,
+     "y": 94
+    },
+    "estimated": null
+   }
+  },
+  "12-RM": {
+   "bounds": {
+    "x0": 404,
+    "y0": 30,
+    "x1": 1512,
+    "y1": 1004,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 382,
+    "y0": 13,
+    "cell": 48,
+    "cols": 24,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 522,
+     "y": 921
+    },
+    "blue": {
+     "x": 1398,
+     "y": 94
+    },
+    "estimated": null
+   }
+  },
+  "12-SZ": {
+   "bounds": {
+    "x0": 404,
+    "y0": 31,
+    "x1": 1512,
+    "y1": 1032,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 382,
+    "y0": 28,
+    "cell": 48,
+    "cols": 24,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 520,
+     "y": 922
+    },
+    "blue": {
+     "x": 1397,
+     "y": 95
+    },
+    "estimated": null
+   }
+  },
+  "12-TC": {
+   "bounds": {
+    "x0": 404,
+    "y0": 31,
+    "x1": 1512,
+    "y1": 1004,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 382,
+    "y0": 14,
+    "cell": 48,
+    "cols": 24,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 518,
+     "y": 931
+    },
+    "blue": {
+     "x": 1398,
+     "y": 95
+    },
+    "estimated": null
+   }
+  },
+  "12-TW": {
+   "bounds": {
+    "x0": 404,
+    "y0": 30,
+    "x1": 1512,
+    "y1": 1036,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 382,
+    "y0": 29,
+    "cell": 48,
+    "cols": 24,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 522,
+     "y": 921
+    },
+    "blue": {
+     "x": 1398,
+     "y": 94
+    },
+    "estimated": null
+   }
+  },
+  "13-CB": {
+   "bounds": {
+    "x0": 512,
+    "y0": 0,
+    "x1": 1368,
+    "y1": 1060,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 508,
+    "y0": -22,
+    "cell": 48,
+    "cols": 18,
+    "rows": 23,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 617,
+     "y": 917
+    },
+    "blue": {
+     "x": 1293,
+     "y": 113
+    },
+    "estimated": null
+   }
+  },
+  "13-RM": {
+   "bounds": {
+    "x0": 532,
+    "y0": 0,
+    "x1": 1357,
+    "y1": 1060,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 513,
+    "y0": -22,
+    "cell": 48,
+    "cols": 18,
+    "rows": 23,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 617,
+     "y": 917
+    },
+    "blue": {
+     "x": 1293,
+     "y": 113
+    },
+    "estimated": null
+   }
+  },
+  "13-SZ": {
+   "bounds": {
+    "x0": 512,
+    "y0": 0,
+    "x1": 1368,
+    "y1": 1060,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 508,
+    "y0": -22,
+    "cell": 48,
+    "cols": 18,
+    "rows": 23,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 660,
+     "y": 900
+    },
+    "blue": {
+     "x": 1259,
+     "y": 133
+    },
+    "estimated": null
+   }
+  },
+  "13-TC": {
+   "bounds": {
+    "x0": 512,
+    "y0": 0,
+    "x1": 1357,
+    "y1": 1060,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 503,
+    "y0": -22,
+    "cell": 48,
+    "cols": 18,
+    "rows": 23,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 617,
+     "y": 917
+    },
+    "blue": {
+     "x": 1293,
+     "y": 113
+    },
+    "estimated": null
+   }
+  },
+  "13-TW": {
+   "bounds": {
+    "x0": 512,
+    "y0": 0,
+    "x1": 1368,
+    "y1": 1060,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 508,
+    "y0": -22,
+    "cell": 48,
+    "cols": 18,
+    "rows": 23,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 661,
+     "y": 901
+    },
+    "blue": {
+     "x": 1259,
+     "y": 133
+    },
+    "estimated": null
+   }
+  },
+  "14-CB": {
+   "bounds": {
+    "x0": 544,
+    "y0": 56,
+    "x1": 1420,
+    "y1": 1012,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 526,
+    "y0": 54,
+    "cell": 48,
+    "cols": 19,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 626,
+     "y": 913
+    },
+    "blue": {
+     "x": 1343,
+     "y": 168
+    },
+    "estimated": null
+   }
+  },
+  "14-RM": {
+   "bounds": {
+    "x0": 544,
+    "y0": 60,
+    "x1": 1420,
+    "y1": 1004,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 526,
+    "y0": 52,
+    "cell": 48,
+    "cols": 19,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 626,
+     "y": 913
+    },
+    "blue": {
+     "x": 1343,
+     "y": 168
+    },
+    "estimated": null
+   }
+  },
+  "14-SZ": {
+   "bounds": {
+    "x0": 544,
+    "y0": 60,
+    "x1": 1420,
+    "y1": 1012,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 526,
+    "y0": 56,
+    "cell": 48,
+    "cols": 19,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 626,
+     "y": 913
+    },
+    "blue": {
+     "x": 1343,
+     "y": 168
+    },
+    "estimated": null
+   }
+  },
+  "14-TC": {
+   "bounds": {
+    "x0": 544,
+    "y0": 60,
+    "x1": 1420,
+    "y1": 1012,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 526,
+    "y0": 56,
+    "cell": 48,
+    "cols": 19,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 626,
+     "y": 913
+    },
+    "blue": {
+     "x": 1343,
+     "y": 168
+    },
+    "estimated": null
+   }
+  },
+  "14-TW": {
+   "bounds": {
+    "x0": 544,
+    "y0": 40,
+    "x1": 1420,
+    "y1": 1016,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 526,
+    "y0": 24,
+    "cell": 48,
+    "cols": 19,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 676,
+     "y": 952
+    },
+    "blue": {
+     "x": 1289,
+     "y": 104
+    },
+    "estimated": null
+   }
+  },
+  "15-CB": {
+   "bounds": {
+    "x0": 488,
+    "y0": 44,
+    "x1": 1360,
+    "y1": 1048,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 468,
+    "y0": 42,
+    "cell": 48,
+    "cols": 19,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 631,
+     "y": 927
+    },
+    "blue": {
+     "x": 1288,
+     "y": 137
+    },
+    "estimated": null
+   }
+  },
+  "15-RM": {
+   "bounds": {
+    "x0": 492,
+    "y0": 44,
+    "x1": 1360,
+    "y1": 1048,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 470,
+    "y0": 42,
+    "cell": 48,
+    "cols": 19,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 631,
+     "y": 927
+    },
+    "blue": {
+     "x": 1288,
+     "y": 137
+    },
+    "estimated": null
+   }
+  },
+  "15-SZ": {
+   "bounds": {
+    "x0": 567,
+    "y0": 44,
+    "x1": 1352,
+    "y1": 1048,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 552,
+    "y0": 42,
+    "cell": 48,
+    "cols": 17,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 631,
+     "y": 927
+    },
+    "blue": {
+     "x": 1288,
+     "y": 137
+    },
+    "estimated": null
+   }
+  },
+  "15-TC": {
+   "bounds": {
+    "x0": 496,
+    "y0": 44,
+    "x1": 1352,
+    "y1": 1048,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 492,
+    "y0": 42,
+    "cell": 48,
+    "cols": 18,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 631,
+     "y": 927
+    },
+    "blue": {
+     "x": 1288,
+     "y": 137
+    },
+    "estimated": null
+   }
+  },
+  "15-TW": {
+   "bounds": {
+    "x0": 488,
+    "y0": 44,
+    "x1": 1360,
+    "y1": 1048,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 468,
+    "y0": 42,
+    "cell": 48,
+    "cols": 19,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 631,
+     "y": 927
+    },
+    "blue": {
+     "x": 1288,
+     "y": 137
+    },
+    "estimated": null
+   }
+  },
+  "16-CB": {
+   "bounds": {
+    "x0": 492,
+    "y0": 60,
+    "x1": 1412,
+    "y1": 992,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 472,
+    "y0": 46,
+    "cell": 48,
+    "cols": 20,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 601,
+     "y": 760
+    },
+    "blue": {
+     "x": 1318,
+     "y": 294
+    },
+    "estimated": null
+   }
+  },
+  "16-RM": {
+   "bounds": {
+    "x0": 504,
+    "y0": 84,
+    "x1": 1412,
+    "y1": 976,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 502,
+    "y0": 74,
+    "cell": 48,
+    "cols": 19,
+    "rows": 19,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 602,
+     "y": 761
+    },
+    "blue": {
+     "x": 1318,
+     "y": 294
+    },
+    "estimated": null
+   }
+  },
+  "16-SZ": {
+   "bounds": {
+    "x0": 460,
+    "y0": 84,
+    "x1": 1412,
+    "y1": 1000,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 456,
+    "y0": 62,
+    "cell": 48,
+    "cols": 20,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 602,
+     "y": 761
+    },
+    "blue": {
+     "x": 1318,
+     "y": 294
+    },
+    "estimated": null
+   }
+  },
+  "16-TC": {
+   "bounds": {
+    "x0": 460,
+    "y0": 84,
+    "x1": 1456,
+    "y1": 1000,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 454,
+    "y0": 62,
+    "cell": 48,
+    "cols": 21,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 601,
+     "y": 760
+    },
+    "blue": {
+     "x": 1318,
+     "y": 294
+    },
+    "estimated": null
+   }
+  },
+  "16-TW": {
+   "bounds": {
+    "x0": 460,
+    "y0": 84,
+    "x1": 1456,
+    "y1": 1000,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 454,
+    "y0": 62,
+    "cell": 48,
+    "cols": 21,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 600,
+     "y": 756
+    },
+    "blue": {
+     "x": 1319,
+     "y": 293
+    },
+    "estimated": null
+   }
+  },
+  "17-CB": {
+   "bounds": {
+    "x0": 440,
+    "y0": 8,
+    "x1": 1452,
+    "y1": 1072,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 418,
+    "y0": -12,
+    "cell": 48,
+    "cols": 22,
+    "rows": 23,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 559,
+     "y": 897
+    },
+    "blue": {
+     "x": 1356,
+     "y": 163
+    },
+    "estimated": null
+   }
+  },
+  "17-RM": {
+   "bounds": {
+    "x0": 440,
+    "y0": 8,
+    "x1": 1464,
+    "y1": 1064,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 424,
+    "y0": 8,
+    "cell": 48,
+    "cols": 22,
+    "rows": 22,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 559,
+     "y": 897
+    },
+    "blue": {
+     "x": 1356,
+     "y": 163
+    },
+    "estimated": null
+   }
+  },
+  "17-SZ": {
+   "bounds": {
+    "x0": 452,
+    "y0": 8,
+    "x1": 1456,
+    "y1": 1072,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 450,
+    "y0": -12,
+    "cell": 48,
+    "cols": 21,
+    "rows": 23,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 570,
+     "y": 917
+    },
+    "blue": {
+     "x": 1350,
+     "y": 144
+    },
+    "estimated": null
+   }
+  },
+  "17-TC": {
+   "bounds": {
+    "x0": 432,
+    "y0": 24,
+    "x1": 1452,
+    "y1": 1060,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 414,
+    "y0": 14,
+    "cell": 48,
+    "cols": 22,
+    "rows": 22,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 559,
+     "y": 897
+    },
+    "blue": {
+     "x": 1355,
+     "y": 165
+    },
+    "estimated": null
+   }
+  },
+  "17-TW": {
+   "bounds": {
+    "x0": 452,
+    "y0": 8,
+    "x1": 1452,
+    "y1": 1072,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 448,
+    "y0": -12,
+    "cell": 48,
+    "cols": 21,
+    "rows": 23,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 570,
+     "y": 917
+    },
+    "blue": {
+     "x": 1350,
+     "y": 144
+    },
+    "estimated": null
+   }
+  },
+  "18-CB": {
+   "bounds": {
+    "x0": 432,
+    "y0": 88,
+    "x1": 1520,
+    "y1": 984,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 424,
+    "y0": 80,
+    "cell": 48,
+    "cols": 23,
+    "rows": 19,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 610,
+     "y": 869
+    },
+    "blue": {
+     "x": 1355,
+     "y": 152
+    },
+    "estimated": null
+   }
+  },
+  "18-RM": {
+   "bounds": {
+    "x0": 436,
+    "y0": 86,
+    "x1": 1524,
+    "y1": 984,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 428,
+    "y0": 79,
+    "cell": 48,
+    "cols": 23,
+    "rows": 19,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 610,
+     "y": 869
+    },
+    "blue": {
+     "x": 1349,
+     "y": 150
+    },
+    "estimated": null
+   }
+  },
+  "18-SZ": {
+   "bounds": {
+    "x0": 436,
+    "y0": 99,
+    "x1": 1532,
+    "y1": 984,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 432,
+    "y0": 86,
+    "cell": 48,
+    "cols": 23,
+    "rows": 19,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 609,
+     "y": 866
+    },
+    "blue": {
+     "x": 1347,
+     "y": 163
+    },
+    "estimated": null
+   }
+  },
+  "18-TC": {
+   "bounds": {
+    "x0": 416,
+    "y0": 88,
+    "x1": 1532,
+    "y1": 984,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 398,
+    "y0": 80,
+    "cell": 48,
+    "cols": 24,
+    "rows": 19,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 607,
+     "y": 868
+    },
+    "blue": {
+     "x": 1355,
+     "y": 152
+    },
+    "estimated": null
+   }
+  },
+  "18-TW": {
+   "bounds": {
+    "x0": 428,
+    "y0": 99,
+    "x1": 1532,
+    "y1": 984,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 428,
+    "y0": 86,
+    "cell": 48,
+    "cols": 23,
+    "rows": 19,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 609,
+     "y": 866
+    },
+    "blue": {
+     "x": 1347,
+     "y": 163
+    },
+    "estimated": null
+   }
+  },
+  "19-CB": {
+   "bounds": {
+    "x0": 460,
+    "y0": 4,
+    "x1": 1391,
+    "y1": 1004,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 446,
+    "y0": 0,
+    "cell": 48,
+    "cols": 20,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 596,
+     "y": 824
+    },
+    "blue": {
+     "x": 1327,
+     "y": 236
+    },
+    "estimated": null
+   }
+  },
+  "19-RM": {
+   "bounds": {
+    "x0": 511,
+    "y0": 88,
+    "x1": 1424,
+    "y1": 972,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 488,
+    "y0": 74,
+    "cell": 48,
+    "cols": 20,
+    "rows": 19,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 575,
+     "y": 802
+    },
+    "blue": {
+     "x": 1360,
+     "y": 271
+    },
+    "estimated": null
+   }
+  },
+  "19-SZ": {
+   "bounds": {
+    "x0": 480,
+    "y0": 84,
+    "x1": 1393,
+    "y1": 984,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 457,
+    "y0": 78,
+    "cell": 48,
+    "cols": 20,
+    "rows": 19,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 596,
+     "y": 824
+    },
+    "blue": {
+     "x": 1329,
+     "y": 236
+    },
+    "estimated": null
+   }
+  },
+  "19-TC": {
+   "bounds": {
+    "x0": 532,
+    "y0": 8,
+    "x1": 1393,
+    "y1": 1004,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 531,
+    "y0": 2,
+    "cell": 48,
+    "cols": 18,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 596,
+     "y": 824
+    },
+    "blue": {
+     "x": 1329,
+     "y": 236
+    },
+    "estimated": null
+   }
+  },
+  "19-TW": {
+   "bounds": {
+    "x0": 534,
+    "y0": 88,
+    "x1": 1393,
+    "y1": 972,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 532,
+    "y0": 74,
+    "cell": 48,
+    "cols": 18,
+    "rows": 19,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 598,
+     "y": 823
+    },
+    "blue": {
+     "x": 1329,
+     "y": 236
+    },
+    "estimated": null
+   }
+  },
+  "2-CB": {
+   "bounds": {
+    "x0": 332,
+    "y0": 80,
+    "x1": 1540,
+    "y1": 996,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 312,
+    "y0": 58,
+    "cell": 48,
+    "cols": 26,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 476,
+     "y": 806
+    },
+    "blue": {
+     "x": 1416,
+     "y": 259
+    },
+    "estimated": null
+   }
+  },
+  "2-RM": {
+   "bounds": {
+    "x0": 332,
+    "y0": 108,
+    "x1": 1540,
+    "y1": 988,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 312,
+    "y0": 92,
+    "cell": 48,
+    "cols": 26,
+    "rows": 19,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 476,
+     "y": 806
+    },
+    "blue": {
+     "x": 1416,
+     "y": 259
+    },
+    "estimated": null
+   }
+  },
+  "2-SZ": {
+   "bounds": {
+    "x0": 332,
+    "y0": 112,
+    "x1": 1540,
+    "y1": 984,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 312,
+    "y0": 92,
+    "cell": 48,
+    "cols": 26,
+    "rows": 19,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 476,
+     "y": 806
+    },
+    "blue": {
+     "x": 1416,
+     "y": 259
+    },
+    "estimated": null
+   }
+  },
+  "2-TC": {
+   "bounds": {
+    "x0": 332,
+    "y0": 108,
+    "x1": 1540,
+    "y1": 988,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 312,
+    "y0": 92,
+    "cell": 48,
+    "cols": 26,
+    "rows": 19,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 476,
+     "y": 806
+    },
+    "blue": {
+     "x": 1416,
+     "y": 259
+    },
+    "estimated": null
+   }
+  },
+  "2-TW": {
+   "bounds": {
+    "x0": 332,
+    "y0": 80,
+    "x1": 1540,
+    "y1": 996,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 312,
+    "y0": 58,
+    "cell": 48,
+    "cols": 26,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 476,
+     "y": 806
+    },
+    "blue": {
+     "x": 1416,
+     "y": 259
+    },
+    "estimated": null
+   }
+  },
+  "20-CB": {
+   "bounds": {
+    "x0": 584,
+    "y0": 40,
+    "x1": 1348,
+    "y1": 964,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 582,
+    "y0": 22,
+    "cell": 48,
+    "cols": 16,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 699,
+     "y": 882
+    },
+    "blue": {
+     "x": 1219,
+     "y": 168
+    },
+    "estimated": null
+   }
+  },
+  "20-RM": {
+   "bounds": {
+    "x0": 572,
+    "y0": 4,
+    "x1": 1348,
+    "y1": 984,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 552,
+    "y0": -10,
+    "cell": 48,
+    "cols": 17,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 661,
+     "y": 913
+    },
+    "blue": {
+     "x": 1256,
+     "y": 137
+    },
+    "estimated": null
+   }
+  },
+  "20-SZ": {
+   "bounds": {
+    "x0": 596,
+    "y0": 20,
+    "x1": 1344,
+    "y1": 968,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 586,
+    "y0": 14,
+    "cell": 48,
+    "cols": 16,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 693,
+     "y": 882
+    },
+    "blue": {
+     "x": 1219,
+     "y": 169
+    },
+    "estimated": null
+   }
+  },
+  "20-TC": {
+   "bounds": {
+    "x0": 600,
+    "y0": 40,
+    "x1": 1336,
+    "y1": 1008,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 584,
+    "y0": 20,
+    "cell": 48,
+    "cols": 16,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 704,
+     "y": 890
+    },
+    "blue": {
+     "x": 1215,
+     "y": 164
+    },
+    "estimated": null
+   }
+  },
+  "20-TW": {
+   "bounds": {
+    "x0": 600,
+    "y0": 36,
+    "x1": 1336,
+    "y1": 1028,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 584,
+    "y0": 28,
+    "cell": 48,
+    "cols": 16,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 702,
+     "y": 891
+    },
+    "blue": {
+     "x": 1212,
+     "y": 164
+    },
+    "estimated": null
+   }
+  },
+  "21-CB": {
+   "bounds": {
+    "x0": 512,
+    "y0": 163,
+    "x1": 1365,
+    "y1": 976,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 507,
+    "y0": 162,
+    "cell": 48,
+    "cols": 18,
+    "rows": 17,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 615,
+     "y": 890
+    },
+    "blue": {
+     "x": 1301,
+     "y": 227
+    },
+    "estimated": null
+   }
+  },
+  "21-RM": {
+   "bounds": {
+    "x0": 520,
+    "y0": 148,
+    "x1": 1366,
+    "y1": 972,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 511,
+    "y0": 128,
+    "cell": 48,
+    "cols": 18,
+    "rows": 18,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 618,
+     "y": 901
+    },
+    "blue": {
+     "x": 1302,
+     "y": 212
+    },
+    "estimated": null
+   }
+  },
+  "21-SZ": {
+   "bounds": {
+    "x0": 508,
+    "y0": 158,
+    "x1": 1372,
+    "y1": 976,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 508,
+    "y0": 135,
+    "cell": 48,
+    "cols": 18,
+    "rows": 18,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 606,
+     "y": 880
+    },
+    "blue": {
+     "x": 1308,
+     "y": 222
+    },
+    "estimated": null
+   }
+  },
+  "21-TC": {
+   "bounds": {
+    "x0": 546,
+    "y0": 158,
+    "x1": 1372,
+    "y1": 972,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 527,
+    "y0": 157,
+    "cell": 48,
+    "cols": 18,
+    "rows": 17,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 610,
+     "y": 891
+    },
+    "blue": {
+     "x": 1308,
+     "y": 222
+    },
+    "estimated": null
+   }
+  },
+  "21-TW": {
+   "bounds": {
+    "x0": 512,
+    "y0": 158,
+    "x1": 1372,
+    "y1": 976,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 510,
+    "y0": 135,
+    "cell": 48,
+    "cols": 18,
+    "rows": 18,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 606,
+     "y": 880
+    },
+    "blue": {
+     "x": 1308,
+     "y": 222
+    },
+    "estimated": null
+   }
+  },
+  "22-CB": {
+   "bounds": {
+    "x0": 480,
+    "y0": 40,
+    "x1": 1436,
+    "y1": 988,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 478,
+    "y0": 34,
+    "cell": 48,
+    "cols": 20,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 578,
+     "y": 875
+    },
+    "blue": {
+     "x": 1340,
+     "y": 140
+    },
+    "estimated": null
+   }
+  },
+  "22-RM": {
+   "bounds": {
+    "x0": 480,
+    "y0": 40,
+    "x1": 1436,
+    "y1": 988,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 478,
+    "y0": 34,
+    "cell": 48,
+    "cols": 20,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 578,
+     "y": 875
+    },
+    "blue": {
+     "x": 1340,
+     "y": 140
+    },
+    "estimated": null
+   }
+  },
+  "22-SZ": {
+   "bounds": {
+    "x0": 480,
+    "y0": 40,
+    "x1": 1436,
+    "y1": 988,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 478,
+    "y0": 34,
+    "cell": 48,
+    "cols": 20,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 578,
+     "y": 875
+    },
+    "blue": {
+     "x": 1340,
+     "y": 140
+    },
+    "estimated": null
+   }
+  },
+  "22-TC": {
+   "bounds": {
+    "x0": 480,
+    "y0": 40,
+    "x1": 1436,
+    "y1": 988,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 478,
+    "y0": 34,
+    "cell": 48,
+    "cols": 20,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 578,
+     "y": 875
+    },
+    "blue": {
+     "x": 1340,
+     "y": 140
+    },
+    "estimated": null
+   }
+  },
+  "22-TW": {
+   "bounds": {
+    "x0": 480,
+    "y0": 40,
+    "x1": 1436,
+    "y1": 988,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 478,
+    "y0": 34,
+    "cell": 48,
+    "cols": 20,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 578,
+     "y": 875
+    },
+    "blue": {
+     "x": 1340,
+     "y": 140
+    },
+    "estimated": null
+   }
+  },
+  "23-CB": {
+   "bounds": {
+    "x0": 444,
+    "y0": 140,
+    "x1": 1416,
+    "y1": 936,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 426,
+    "y0": 130,
+    "cell": 48,
+    "cols": 21,
+    "rows": 17,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 586,
+     "y": 376
+    },
+    "blue": {
+     "x": 1318,
+     "y": 659
+    },
+    "estimated": null
+   }
+  },
+  "23-RM": {
+   "bounds": {
+    "x0": 460,
+    "y0": 148,
+    "x1": 1416,
+    "y1": 936,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 458,
+    "y0": 134,
+    "cell": 48,
+    "cols": 20,
+    "rows": 17,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 867,
+     "y": 464
+    },
+    "blue": {
+     "x": 1088,
+     "y": 487
+    },
+    "estimated": null
+   }
+  },
+  "23-SZ": {
+   "bounds": {
+    "x0": 444,
+    "y0": 136,
+    "x1": 1428,
+    "y1": 945,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 432,
+    "y0": 133,
+    "cell": 48,
+    "cols": 21,
+    "rows": 17,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 543,
+     "y": 684
+    },
+    "blue": {
+     "x": 1133,
+     "y": 881
+    },
+    "estimated": "unsure"
+   }
+  },
+  "23-TC": {
+   "bounds": {
+    "x0": 444,
+    "y0": 140,
+    "x1": 1416,
+    "y1": 945,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 426,
+    "y0": 135,
+    "cell": 48,
+    "cols": 21,
+    "rows": 17,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 544,
+     "y": 687
+    },
+    "blue": {
+     "x": 1133,
+     "y": 881
+    },
+    "estimated": "unsure"
+   }
+  },
+  "23-TW": {
+   "bounds": {
+    "x0": 444,
+    "y0": 136,
+    "x1": 1416,
+    "y1": 945,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 426,
+    "y0": 133,
+    "cell": 48,
+    "cols": 21,
+    "rows": 17,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 542,
+     "y": 684
+    },
+    "blue": {
+     "x": 1133,
+     "y": 881
+    },
+    "estimated": "unsure"
+   }
+  },
+  "24-CB": {
+   "bounds": {
+    "x0": 417,
+    "y0": 0,
+    "x1": 1594,
+    "y1": 1036,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 406,
+    "y0": -10,
+    "cell": 48,
+    "cols": 25,
+    "rows": 22,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 481,
+     "y": 949
+    },
+    "blue": {
+     "x": 1530,
+     "y": 116
+    },
+    "estimated": null
+   }
+  },
+  "24-RM": {
+   "bounds": {
+    "x0": 354,
+    "y0": 0,
+    "x1": 1556,
+    "y1": 1048,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 331,
+    "y0": -4,
+    "cell": 48,
+    "cols": 26,
+    "rows": 22,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 418,
+     "y": 915
+    },
+    "blue": {
+     "x": 1492,
+     "y": 154
+    },
+    "estimated": null
+   }
+  },
+  "24-SZ": {
+   "bounds": {
+    "x0": 352,
+    "y0": 90,
+    "x1": 1556,
+    "y1": 1048,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 330,
+    "y0": 89,
+    "cell": 48,
+    "cols": 26,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 416,
+     "y": 910
+    },
+    "blue": {
+     "x": 1492,
+     "y": 154
+    },
+    "estimated": null
+   }
+  },
+  "24-TC": {
+   "bounds": {
+    "x0": 353,
+    "y0": 16,
+    "x1": 1556,
+    "y1": 1016,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 331,
+    "y0": 12,
+    "cell": 48,
+    "cols": 26,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 417,
+     "y": 910
+    },
+    "blue": {
+     "x": 1492,
+     "y": 154
+    },
+    "estimated": null
+   }
+  },
+  "24-TW": {
+   "bounds": {
+    "x0": 353,
+    "y0": 60,
+    "x1": 1556,
+    "y1": 974,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 331,
+    "y0": 37,
+    "cell": 48,
+    "cols": 26,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 417,
+     "y": 910
+    },
+    "blue": {
+     "x": 1492,
+     "y": 154
+    },
+    "estimated": null
+   }
+  },
+  "3-CB": {
+   "bounds": {
+    "x0": 476,
+    "y0": 112,
+    "x1": 1440,
+    "y1": 1004,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 454,
+    "y0": 102,
+    "cell": 48,
+    "cols": 21,
+    "rows": 19,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 561,
+     "y": 715
+    },
+    "blue": {
+     "x": 1356,
+     "y": 375
+    },
+    "estimated": null
+   }
+  },
+  "3-RM": {
+   "bounds": {
+    "x0": 476,
+    "y0": 112,
+    "x1": 1440,
+    "y1": 1000,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 454,
+    "y0": 100,
+    "cell": 48,
+    "cols": 21,
+    "rows": 19,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 561,
+     "y": 715
+    },
+    "blue": {
+     "x": 1356,
+     "y": 375
+    },
+    "estimated": null
+   }
+  },
+  "3-SZ": {
+   "bounds": {
+    "x0": 476,
+    "y0": 112,
+    "x1": 1440,
+    "y1": 1000,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 454,
+    "y0": 100,
+    "cell": 48,
+    "cols": 21,
+    "rows": 19,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 561,
+     "y": 715
+    },
+    "blue": {
+     "x": 1356,
+     "y": 375
+    },
+    "estimated": null
+   }
+  },
+  "3-TC": {
+   "bounds": {
+    "x0": 476,
+    "y0": 112,
+    "x1": 1440,
+    "y1": 1000,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 454,
+    "y0": 100,
+    "cell": 48,
+    "cols": 21,
+    "rows": 19,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 561,
+     "y": 715
+    },
+    "blue": {
+     "x": 1356,
+     "y": 375
+    },
+    "estimated": null
+   }
+  },
+  "3-TW": {
+   "bounds": {
+    "x0": 476,
+    "y0": 168,
+    "x1": 1440,
+    "y1": 992,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 454,
+    "y0": 148,
+    "cell": 48,
+    "cols": 21,
+    "rows": 18,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 561,
+     "y": 715
+    },
+    "blue": {
+     "x": 1356,
+     "y": 375
+    },
+    "estimated": null
+   }
+  },
+  "4-CB": {
+   "bounds": {
+    "x0": 552,
+    "y0": 72,
+    "x1": 1388,
+    "y1": 1044,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 538,
+    "y0": 54,
+    "cell": 48,
+    "cols": 18,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 705,
+     "y": 889
+    },
+    "blue": {
+     "x": 1214,
+     "y": 207
+    },
+    "estimated": null
+   }
+  },
+  "4-RM": {
+   "bounds": {
+    "x0": 552,
+    "y0": 140,
+    "x1": 1388,
+    "y1": 1044,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 538,
+    "y0": 136,
+    "cell": 48,
+    "cols": 18,
+    "rows": 19,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 705,
+     "y": 889
+    },
+    "blue": {
+     "x": 1214,
+     "y": 207
+    },
+    "estimated": null
+   }
+  },
+  "4-SZ": {
+   "bounds": {
+    "x0": 552,
+    "y0": 136,
+    "x1": 1388,
+    "y1": 1044,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 538,
+    "y0": 134,
+    "cell": 48,
+    "cols": 18,
+    "rows": 19,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 705,
+     "y": 889
+    },
+    "blue": {
+     "x": 1214,
+     "y": 207
+    },
+    "estimated": null
+   }
+  },
+  "4-TC": {
+   "bounds": {
+    "x0": 552,
+    "y0": 72,
+    "x1": 1388,
+    "y1": 1064,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 538,
+    "y0": 64,
+    "cell": 48,
+    "cols": 18,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 705,
+     "y": 889
+    },
+    "blue": {
+     "x": 1214,
+     "y": 207
+    },
+    "estimated": null
+   }
+  },
+  "4-TW": {
+   "bounds": {
+    "x0": 552,
+    "y0": 72,
+    "x1": 1388,
+    "y1": 1044,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 538,
+    "y0": 54,
+    "cell": 48,
+    "cols": 18,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 705,
+     "y": 889
+    },
+    "blue": {
+     "x": 1214,
+     "y": 207
+    },
+    "estimated": null
+   }
+  },
+  "5-CB": {
+   "bounds": {
+    "x0": 544,
+    "y0": 28,
+    "x1": 1444,
+    "y1": 1028,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 538,
+    "y0": 24,
+    "cell": 48,
+    "cols": 19,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 646,
+     "y": 918
+    },
+    "blue": {
+     "x": 1345,
+     "y": 145
+    },
+    "estimated": null
+   }
+  },
+  "5-RM": {
+   "bounds": {
+    "x0": 524,
+    "y0": 81,
+    "x1": 1444,
+    "y1": 1028,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 504,
+    "y0": 75,
+    "cell": 48,
+    "cols": 20,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 646,
+     "y": 918
+    },
+    "blue": {
+     "x": 1345,
+     "y": 145
+    },
+    "estimated": null
+   }
+  },
+  "5-SZ": {
+   "bounds": {
+    "x0": 544,
+    "y0": 81,
+    "x1": 1444,
+    "y1": 1028,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 538,
+    "y0": 75,
+    "cell": 48,
+    "cols": 19,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 646,
+     "y": 918
+    },
+    "blue": {
+     "x": 1345,
+     "y": 145
+    },
+    "estimated": null
+   }
+  },
+  "5-TC": {
+   "bounds": {
+    "x0": 524,
+    "y0": 28,
+    "x1": 1444,
+    "y1": 1028,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 504,
+    "y0": 24,
+    "cell": 48,
+    "cols": 20,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 646,
+     "y": 918
+    },
+    "blue": {
+     "x": 1345,
+     "y": 145
+    },
+    "estimated": null
+   }
+  },
+  "5-TW": {
+   "bounds": {
+    "x0": 524,
+    "y0": 28,
+    "x1": 1444,
+    "y1": 1028,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 504,
+    "y0": 24,
+    "cell": 48,
+    "cols": 20,
+    "rows": 21,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 646,
+     "y": 918
+    },
+    "blue": {
+     "x": 1345,
+     "y": 145
+    },
+    "estimated": null
+   }
+  },
+  "6-CB": {
+   "bounds": {
+    "x0": 340,
+    "y0": 148,
+    "x1": 1584,
+    "y1": 908,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 338,
+    "y0": 144,
+    "cell": 48,
+    "cols": 26,
+    "rows": 16,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 408,
+     "y": 821
+    },
+    "blue": {
+     "x": 1512,
+     "y": 232
+    },
+    "estimated": null
+   }
+  },
+  "6-RM": {
+   "bounds": {
+    "x0": 340,
+    "y0": 148,
+    "x1": 1584,
+    "y1": 908,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 338,
+    "y0": 144,
+    "cell": 48,
+    "cols": 26,
+    "rows": 16,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 408,
+     "y": 821
+    },
+    "blue": {
+     "x": 1512,
+     "y": 232
+    },
+    "estimated": null
+   }
+  },
+  "6-SZ": {
+   "bounds": {
+    "x0": 344,
+    "y0": 140,
+    "x1": 1576,
+    "y1": 900,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 336,
+    "y0": 136,
+    "cell": 48,
+    "cols": 26,
+    "rows": 16,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 408,
+     "y": 821
+    },
+    "blue": {
+     "x": 1512,
+     "y": 232
+    },
+    "estimated": null
+   }
+  },
+  "6-TC": {
+   "bounds": {
+    "x0": 340,
+    "y0": 148,
+    "x1": 1584,
+    "y1": 908,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 338,
+    "y0": 144,
+    "cell": 48,
+    "cols": 26,
+    "rows": 16,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 408,
+     "y": 821
+    },
+    "blue": {
+     "x": 1512,
+     "y": 232
+    },
+    "estimated": null
+   }
+  },
+  "6-TW": {
+   "bounds": {
+    "x0": 344,
+    "y0": 140,
+    "x1": 1576,
+    "y1": 900,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 336,
+    "y0": 136,
+    "cell": 48,
+    "cols": 26,
+    "rows": 16,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 408,
+     "y": 821
+    },
+    "blue": {
+     "x": 1512,
+     "y": 232
+    },
+    "estimated": null
+   }
+  },
+  "7-CB": {
+   "bounds": {
+    "x0": 387,
+    "y0": 136,
+    "x1": 1544,
+    "y1": 984,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 366,
+    "y0": 128,
+    "cell": 48,
+    "cols": 25,
+    "rows": 18,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 451,
+     "y": 793
+    },
+    "blue": {
+     "x": 1467,
+     "y": 302
+    },
+    "estimated": null
+   }
+  },
+  "7-RM": {
+   "bounds": {
+    "x0": 387,
+    "y0": 136,
+    "x1": 1540,
+    "y1": 984,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 364,
+    "y0": 128,
+    "cell": 48,
+    "cols": 25,
+    "rows": 18,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 451,
+     "y": 793
+    },
+    "blue": {
+     "x": 1467,
+     "y": 302
+    },
+    "estimated": null
+   }
+  },
+  "7-SZ": {
+   "bounds": {
+    "x0": 387,
+    "y0": 136,
+    "x1": 1544,
+    "y1": 936,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 366,
+    "y0": 128,
+    "cell": 48,
+    "cols": 25,
+    "rows": 17,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 451,
+     "y": 793
+    },
+    "blue": {
+     "x": 1467,
+     "y": 302
+    },
+    "estimated": null
+   }
+  },
+  "7-TC": {
+   "bounds": {
+    "x0": 387,
+    "y0": 140,
+    "x1": 1540,
+    "y1": 984,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 364,
+    "y0": 130,
+    "cell": 48,
+    "cols": 25,
+    "rows": 18,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 451,
+     "y": 793
+    },
+    "blue": {
+     "x": 1467,
+     "y": 302
+    },
+    "estimated": null
+   }
+  },
+  "7-TW": {
+   "bounds": {
+    "x0": 387,
+    "y0": 140,
+    "x1": 1544,
+    "y1": 932,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 366,
+    "y0": 128,
+    "cell": 48,
+    "cols": 25,
+    "rows": 17,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 451,
+     "y": 793
+    },
+    "blue": {
+     "x": 1467,
+     "y": 302
+    },
+    "estimated": null
+   }
+  },
+  "8-CB": {
+   "bounds": {
+    "x0": 429,
+    "y0": 72,
+    "x1": 1486,
+    "y1": 988,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 406,
+    "y0": 50,
+    "cell": 48,
+    "cols": 23,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 493,
+     "y": 831
+    },
+    "blue": {
+     "x": 1422,
+     "y": 225
+    },
+    "estimated": null
+   }
+  },
+  "8-RM": {
+   "bounds": {
+    "x0": 427,
+    "y0": 72,
+    "x1": 1485,
+    "y1": 988,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 404,
+    "y0": 50,
+    "cell": 48,
+    "cols": 23,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 491,
+     "y": 834
+    },
+    "blue": {
+     "x": 1421,
+     "y": 224
+    },
+    "estimated": null
+   }
+  },
+  "8-SZ": {
+   "bounds": {
+    "x0": 428,
+    "y0": 72,
+    "x1": 1486,
+    "y1": 988,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 405,
+    "y0": 50,
+    "cell": 48,
+    "cols": 23,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 492,
+     "y": 836
+    },
+    "blue": {
+     "x": 1422,
+     "y": 223
+    },
+    "estimated": null
+   }
+  },
+  "8-TC": {
+   "bounds": {
+    "x0": 430,
+    "y0": 72,
+    "x1": 1485,
+    "y1": 988,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 430,
+    "y0": 50,
+    "cell": 48,
+    "cols": 22,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 494,
+     "y": 831
+    },
+    "blue": {
+     "x": 1421,
+     "y": 224
+    },
+    "estimated": null
+   }
+  },
+  "8-TW": {
+   "bounds": {
+    "x0": 422,
+    "y0": 72,
+    "x1": 1508,
+    "y1": 988,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 413,
+    "y0": 50,
+    "cell": 48,
+    "cols": 23,
+    "rows": 20,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 486,
+     "y": 831
+    },
+    "blue": {
+     "x": 1444,
+     "y": 224
+    },
+    "estimated": null
+   }
+  },
+  "9-CB": {
+   "bounds": {
+    "x0": 420,
+    "y0": 110,
+    "x1": 1488,
+    "y1": 960,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 402,
+    "y0": 103,
+    "cell": 48,
+    "cols": 23,
+    "rows": 18,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 543,
+     "y": 892
+    },
+    "blue": {
+     "x": 1377,
+     "y": 174
+    },
+    "estimated": null
+   }
+  },
+  "9-RM": {
+   "bounds": {
+    "x0": 412,
+    "y0": 98,
+    "x1": 1488,
+    "y1": 960,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 398,
+    "y0": 97,
+    "cell": 48,
+    "cols": 23,
+    "rows": 18,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 541,
+     "y": 889
+    },
+    "blue": {
+     "x": 1376,
+     "y": 162
+    },
+    "estimated": null
+   }
+  },
+  "9-SZ": {
+   "bounds": {
+    "x0": 424,
+    "y0": 110,
+    "x1": 1488,
+    "y1": 960,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 404,
+    "y0": 103,
+    "cell": 48,
+    "cols": 23,
+    "rows": 18,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 540,
+     "y": 889
+    },
+    "blue": {
+     "x": 1377,
+     "y": 174
+    },
+    "estimated": null
+   }
+  },
+  "9-TC": {
+   "bounds": {
+    "x0": 420,
+    "y0": 98,
+    "x1": 1488,
+    "y1": 960,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 402,
+    "y0": 97,
+    "cell": 48,
+    "cols": 23,
+    "rows": 18,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 541,
+     "y": 889
+    },
+    "blue": {
+     "x": 1376,
+     "y": 162
+    },
+    "estimated": null
+   }
+  },
+  "9-TW": {
+   "bounds": {
+    "x0": 412,
+    "y0": 110,
+    "x1": 1488,
+    "y1": 960,
+    "fallback": false
+   },
+   "grid": {
+    "x0": 398,
+    "y0": 103,
+    "cell": 48,
+    "cols": 23,
+    "rows": 18,
+    "frame": [
+     1920,
+     1080
+    ]
+   },
+   "spawns": {
+    "yellow": {
+     "x": 540,
+     "y": 888
+    },
+    "blue": {
+     "x": 1378,
+     "y": 174
+    },
+    "estimated": null
+   }
+  }
+ }
+}

@@ -187,7 +187,7 @@ finally { s3.stop(); fs.rmSync(dir3, { recursive: true, force: true }); fs.rmSyn
   fs.writeFileSync(path.join(dir5, 'maps', '3-RM-MINI.png'), mini); // マテガイ放水路 × ガチホコバトル（ネットに取りに行かない）
   const vdir5 = fs.mkdtempSync(path.join(os.tmpdir(), 'inkgraph-vid5-')), vfile5 = path.join(vdir5, 't.mp4');
   const vid5 = ffmpegOk && spawnSync(process.env.INKGRAPH_FFMPEG || 'ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=1280x720:rate=10:duration=12', '-pix_fmt', 'yuv420p', vfile5]).status === 0;
-  const REC5 = [rec('t1', iso(20), { rule: 'ガチホコバトル', stage: 'マテガイ放水路', battle_sec: 8, deaths: [5], kills: [2], alive_series: [[0, 4, 4], [1, 4, 3], [6, 3, 4]], diag: {}, count_series: [], video: { path: vfile5, file: 't.mp4', t0: 0, battle_start_pos: 3, bytes: 1 } }), rec('t2', iso(10), { rule: 'ガチホコバトル', stage: '知らないステージ', diag: {} })];
+  const REC5 = [rec('t1', iso(20), { rule: 'ガチホコバトル', stage: 'マテガイ放水路', battle_sec: 8, deaths: [5], kills: [2], alive_series: [[0, 4, 4], [1, 4, 3], [6, 3, 4]], diag: {}, count_series: [], video: { path: vfile5, file: 't.mp4', t0: 0, battle_start_pos: 3, bytes: 1 } }), rec('t2', iso(10), { rule: 'ガチホコバトル', stage: '知らないステージ', diag: {} }), rec('t3', iso(5), { rule: 'ガチエリア', stage: 'タカアシ経済特区', diag: {} })];
   fs.writeFileSync(path.join(dir5, 'records.json'), JSON.stringify(REC5));
   const s5 = start(dir5);
   try {
@@ -219,6 +219,12 @@ finally { s3.stop(); fs.rmSync(dir3, { recursive: true, force: true }); fs.rmSyn
     await s5.call('tools/call', { name: 'save_track', arguments: { id: 't1', append: true, points: [{ t: 7.2, cell: cellAt(700, 650), conf: 0.5 }, { t: 9, cell: cellAt(750, 600), conf: 0.5 }] } });
     const tj3 = JSON.parse(fs.readFileSync(tf, 'utf8'));
     check(tj3.points.length === 5 && tj3.points.some(p => p.t === 0 && p.src === 'map_open') && tj3.points.some(p => p.t === 2 && p.src === 'human') && !tj3.points.some(p => p.t === 7) && tj3.points.some(p => p.t === 9), '(D147-13) save_track append: 前の点に足し、近い時刻は今回の点に置き換える', JSON.stringify(tj3.points.map(p => [p.t, p.src])));
+    // D147（2026-12-20）: 地図は同梱の WebP を ffmpeg で PNG にして使い、升目とリスポーン地点は同梱の meta.json（元の PNG から求めたもの）を使う
+    if (ffmpegOk) {
+      const sm3 = await s5.call('tools/call', { name: 'get_stage_map', arguments: { id: 't3' } }), sm3j = sm3.result.isError ? null : jsonOf(sm3.result.content[0].text);
+      const m3 = fs.existsSync(path.join(dir5, 'maps', '18-SZ.json')) ? JSON.parse(fs.readFileSync(path.join(dir5, 'maps', '18-SZ.json'), 'utf8')) : null;
+      check(sm3j && sm3j.key === '18-SZ' && fs.existsSync(path.join(dir5, 'maps', '18-SZ-MINI.png')) && m3 && m3.from === 'bundled' && sm3j.spawn_cells.yellow && sm3j.spawn_cells.blue, '(D147-14) get_stage_map: 同梱の地図を PNG にして置き、同梱の升目とリスポーン地点を使う（ネットに取りに行かない）', sm3.result.isError ? toolText(sm3) : JSON.stringify(sm3j && sm3j.spawn_cells));
+    } else console.log('SKIP (D147-14) ffmpeg が無い');
     const gt2 = await s5.call('tools/call', { name: 'get_track', arguments: { id: 't2' } });
     check(gt2.result.isError === true && toolText(gt2).includes('まだありません'), '(D147-10) get_track: 記録の無い試合は作り方を返す');
     if (vid5) {

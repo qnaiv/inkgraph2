@@ -54,6 +54,10 @@
         "to": "mcp/png_grid.mjs"
       },
       {
+        "from": "../assets/stage-maps",
+        "to": "mcp/stage-maps"
+      },
+      {
         "from": "scanner",
         "to": "scanner"
       },

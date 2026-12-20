@@ -14,8 +14,7 @@ export function stageKey(stage, rule) {
   const id = STAGE.indexOf(stage), mode = Object.keys(MODE).find(k => MODE[k] === rule);
   return id >= 0 && mode ? `${id}-${mode}` : null;
 }
-/** sendou-ink/assets の地図画像（MINI＝ゲーム内の X ボタンの地図と同じ見え方）。リポジトリには入れず、使うときに取りに行く（D147） */
-export const plannerMapUrl = key => `https://raw.githubusercontent.com/sendou-ink/assets/main/assets/planner-maps/${key}-MINI.png`;
+// 地図画像（sendou-ink/assets の planner-maps の MINI）は、全ステージ分を assets/stage-maps/ に WebP で同梱している（D147、2026-12-20）
 export const MAP_KEY_RE = /^(\d|1\d|2[0-4])-(SZ|TC|RM|CB|TW)$/;
 
 /** 升目の名前（"C4"）→ その升目の中心の座標。小数の位置も書ける（"C4" の右下寄りなら "C4@0.8,0.7"） */

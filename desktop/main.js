@@ -127,7 +127,7 @@ ipcMain.handle('export:info', () => {
   return { dir, at, count, mcpPath: mcpServerPath(), execPath: process.execPath };
 });
 ipcMain.handle('export:open-dir', () => { const d = aiDir(); fs.mkdirSync(d, { recursive: true }); return require('electron').shell.openPath(d); });
-// D147: 移動の記録（ai-export/track/<試合ID>.json）。MCP の save_track が書き、アプリの「移動」で見て、人が点を直す。地図画像は ai-export/maps/ に置く（MCP と同じ）
+// D147: 移動の記録（ai-export/track/<試合ID>.json）。MCP の save_track が書き、アプリの「移動」で見て、人が点を直す。地図画像はアプリに同梱（MCP は PNG にしたものを ai-export/maps/ に置く）
 const TRACK_ID_RE = /^[0-9A-Za-z_]{1,120}$/, MAP_KEY_RE = /^(\d|1\d|2[0-4])-(SZ|TC|RM|CB|TW)$/;
 const trackPath = id => { const s = String(id).replace(/[^0-9A-Za-z]/g, '_'); return TRACK_ID_RE.test(s) ? path.join(aiDir(), 'track', `${s}.json`) : null; };
 ipcMain.handle('track:read', (_e, id) => {
@@ -138,18 +138,16 @@ ipcMain.handle('track:write', (_e, id, track) => {
   const f = trackPath(id); if (!f || !track || !Array.isArray(track.points)) return { ok: false, reason: 'bad-payload' };
   try { fs.mkdirSync(path.dirname(f), { recursive: true }); writeAtomic(f, JSON.stringify(track)); return { ok: true }; } catch (err) { return { ok: false, reason: String(err.message || err) }; }
 });
+// 地図は全ステージ分をアプリに同梱している（assets/stage-maps の WebP。sendou-ink/assets の planner-maps から作った。ネットには取りに行かない）
+const stageMapsDir = () => (app.isPackaged ? path.join(process.resourcesPath, 'mcp', 'stage-maps') : path.join(__dirname, '..', 'assets', 'stage-maps'));
 ipcMain.handle('track:map', async (_e, key) => {
   if (!MAP_KEY_RE.test(String(key))) return { ok: false, reason: 'bad-key' };
-  const f = path.join(aiDir(), 'maps', `${key}-MINI.png`);
   try {
-    if (!fs.existsSync(f)) { // MCP がまだ取っていなければ、ここで取る（sendou-ink/assets の planner-maps。リポジトリには入れない）
-      const res = await require('electron').net.fetch(`https://raw.githubusercontent.com/sendou-ink/assets/main/assets/planner-maps/${key}-MINI.png`);
-      if (!res.ok) return { ok: false, reason: `HTTP ${res.status}` };
-      const buf = Buffer.from(await res.arrayBuffer());
-      if (buf.length < 8 || buf.readUInt32BE(0) !== 0x89504e47) return { ok: false, reason: 'not-png' };
-      fs.mkdirSync(path.dirname(f), { recursive: true }); writeAtomic(f, buf);
-    }
-    return { ok: true, dataUrl: 'data:image/png;base64,' + fs.readFileSync(f).toString('base64') };
+    const webp = path.join(stageMapsDir(), `${key}-MINI.webp`);
+    if (fs.existsSync(webp)) return { ok: true, dataUrl: 'data:image/webp;base64,' + fs.readFileSync(webp).toString('base64') };
+    const png = path.join(aiDir(), 'maps', `${key}-MINI.png`); // 同梱が無いときだけ、MCP が作った PNG を使う
+    if (fs.existsSync(png)) return { ok: true, dataUrl: 'data:image/png;base64,' + fs.readFileSync(png).toString('base64') };
+    return { ok: false, reason: 'no-map' };
   } catch (err) { return { ok: false, reason: String(err.message || err) }; }
 });
 ipcMain.handle('desktop:window', (_e, cmd) => { if (!win) return null; if (cmd === 'hide') win.hide(); else if (cmd === 'minimize') win.minimize(); else if (cmd === 'show') win.show(); else if (cmd === 'restore') win.restore(); return { visible: win.isVisible(), minimized: win.isMinimized() }; });

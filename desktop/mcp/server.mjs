@@ -225,7 +225,7 @@ function pickRows(md, name) {
 }
 
 // ---- D147: ステージ地図と移動の記録 ----
-const TRACE_TIMEOUT_MS = 120000, MAX_SHEETS = 8, MAP_FETCH_TIMEOUT_MS = 20000;
+const TRACE_TIMEOUT_MS = 120000, MAX_SHEETS = 8;
 const mapsDir = () => path.join(exportDir(), 'maps');
 const trackDir = () => path.join(exportDir(), 'track');
 const writeAtomic = (file, data) => { fs.mkdirSync(path.dirname(file), { recursive: true }); const tmp = file + '.tmp'; fs.writeFileSync(tmp, data); fs.renameSync(tmp, file); };
@@ -239,17 +239,28 @@ async function mapTarget(args) {
   if (!key) throw new NoData(`「${stage}」「${rule}」の地図が見つかりません（表記は get_reference の stages に合わせてください。資料はスプラトゥーン3だけ）`);
   return { T, stage, rule, key };
 }
-/** 地図画像（MINI）を手元に置く。無ければ sendou-ink/assets から取ってくる（リポジトリには入れない）。升目とリスポーン地点も一度だけ求めて残す */
+/** 同梱のステージ地図（assets/stage-maps。インストール版は resources/mcp/stage-maps）。INKGRAPH_STAGE_MAPS_DIR で差し替えられる（試験用） */
+function stageMapsDir() {
+  const cand = [process.env.INKGRAPH_STAGE_MAPS_DIR, path.join(HERE, 'stage-maps'), path.join(HERE, '..', '..', 'assets', 'stage-maps')];
+  for (const c of cand) if (c && fs.existsSync(path.join(c, 'meta.json'))) return c;
+  return null;
+}
+let bundledMeta;
+const bundledMetaOf = key => { if (bundledMeta === undefined) { try { bundledMeta = JSON.parse(fs.readFileSync(path.join(stageMapsDir(), 'meta.json'), 'utf8')); } catch { bundledMeta = null; } } return bundledMeta && bundledMeta.v === MAP_META_VERSION && bundledMeta.maps ? bundledMeta.maps[key] || null : null; };
+/** 地図画像（MINI）を手元に置く。アプリに同梱した WebP を、同梱の ffmpeg で PNG にして ai-export/maps/ に置く（この MCP は node だけで動き、WebP を読めないため。ネットには取りに行かない）。
+ *  升目とリスポーン地点は、同梱の meta.json（元の PNG から求めたもの）を使う。手元にだけある画像は、ここで一度だけ求めて残す */
 async function ensureMap(key, T) {
   if (!T.MAP_KEY_RE.test(key)) throw new Error('地図の鍵が不正です');
   const png = path.join(mapsDir(), `${key}-MINI.png`), meta = path.join(mapsDir(), `${key}.json`);
   if (!fs.existsSync(png)) {
-    const url = T.plannerMapUrl(key), ac = new AbortController(), timer = setTimeout(() => ac.abort(), MAP_FETCH_TIMEOUT_MS);
-    let res; try { res = await fetch(url, { signal: ac.signal }); } catch (e) { throw new Error(`地図画像を取ってこられませんでした（${e.name === 'AbortError' ? '時間切れ' : e.message}）。ネットにつながっているか確かめてください: ${url}`); } finally { clearTimeout(timer); }
-    if (!res.ok) throw new Error(`地図画像を取ってこられませんでした（HTTP ${res.status}）: ${url}`);
-    const buf = Buffer.from(await res.arrayBuffer());
-    decodePNG(buf); // 壊れた画像は置かない
-    writeAtomic(png, buf);
+    const dir = stageMapsDir(), webp = dir && path.join(dir, `${key}-MINI.webp`);
+    if (!webp || !fs.existsSync(webp)) throw new Error(`同梱の地図画像が見つかりません（${key}）。InkGraph を入れ直すか、新しい版に更新してください`);
+    const r = await runFfmpeg(['-v', 'error', '-i', webp, '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'image2pipe', '-vcodec', 'png', '-']);
+    if (!r.ok) throw new Error(`地図画像を PNG にできませんでした: ${r.reason}`);
+    decodePNG(r.buf); // 壊れた画像は置かない
+    writeAtomic(png, r.buf);
+    const bm = bundledMetaOf(key);
+    if (bm) writeAtomic(meta, JSON.stringify({ v: MAP_META_VERSION, key, ...bm, from: 'bundled', made: new Date().toISOString() }, null, 1));
   }
   let m = null; try { m = JSON.parse(fs.readFileSync(meta, 'utf8')); } catch { /* まだ無い */ }
   const img = decodePNG(fs.readFileSync(png));
@@ -356,7 +367,7 @@ const TOOLS = [
   },
   {
     name: 'get_stage_map',
-    description: 'D147 移動の記録用: ステージ地図（ゲーム内で X ボタンを押すと出る地図と同じ見え方）に升目（列 A〜、行 1〜）を引いた画像を返す。コマを見て自分のいる升目を答える型紙。黄色と青紫の輪がリスポーン地点（どちらが自チームかは試合の最初のコマで確かめる）。画像は sendou.ink の planner-maps を初回だけネットから取り、この PC に置く。id を渡すとその試合のステージ・ルールの地図。',
+    description: 'D147 移動の記録用: ステージ地図（ゲーム内で X ボタンを押すと出る地図と同じ見え方）に升目（列 A〜、行 1〜）を引いた画像を返す。コマを見て自分のいる升目を答える型紙。黄色と青紫の輪がリスポーン地点（どちらが自チームかは試合の最初のコマで確かめる）。画像は sendou.ink の planner-maps から作ってアプリに同梱したもの（ネットには取りに行かない）。id を渡すとその試合のステージ・ルールの地図。',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: '試合の id' }, stage: { type: 'string', description: 'id の代わりにステージ名' }, rule: { type: 'string', description: 'id の代わりにルール名' } }, additionalProperties: false }
   },
   {

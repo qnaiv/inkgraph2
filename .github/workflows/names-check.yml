@@ -15,6 +15,7 @@ on:
       - 'web/src/track.js'
       - 'web/tools/track_check.mjs'
       - 'desktop/mcp/png_grid.mjs'
+      - 'assets/stage-maps/**'
       - '.github/workflows/names-check.yml'
   push:
     branches:
@@ -32,6 +33,7 @@ on:
       - 'web/src/track.js'
       - 'web/tools/track_check.mjs'
       - 'desktop/mcp/png_grid.mjs'
+      - 'assets/stage-maps/**'
       - '.github/workflows/names-check.yml'
   workflow_dispatch:
 
