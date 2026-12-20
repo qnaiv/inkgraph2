@@ -144,7 +144,7 @@ export function mountTrackView(el, opts) {
     if (!dragging) return; const d = dragging; dragging = null;
     const p = toSvg(e), old = track.points[d.i];
     if (Math.hypot(p.x - old.x, p.y - old.y) < 3) return;
-    const pts = track.points.slice(); pts[d.i] = { ...old, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, src: 'human', conf: 1, cell: xyToCell(p.x, p.y, g), zone: zoneAt(p.x, p.y, track.spawn) };
+    const pts = track.points.slice(); pts[d.i] = { ...old, orig: old.orig || (old.src !== 'human' ? { x: old.x, y: old.y, src: old.src, conf: old.conf } : undefined), x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, src: 'human', conf: 1, cell: xyToCell(p.x, p.y, g), zone: zoneAt(p.x, p.y, track.spawn) };
     track = normalizeTrack({ ...track, points: pts, updated: new Date().toISOString() });
     layoutMarks(); draw(); drawBands();
     if (!opts.save) return;

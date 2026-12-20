@@ -54,6 +54,10 @@
         "to": "mcp/walk.js"
       },
       {
+        "from": "../web/src/learn.js",
+        "to": "mcp/learn.js"
+      },
+      {
         "from": "mcp/png_grid.mjs",
         "to": "mcp/png_grid.mjs"
       },

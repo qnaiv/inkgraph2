@@ -148,11 +148,24 @@ function walkDataOf(key) {
   let fixes = []; try { fixes = JSON.parse(fs.readFileSync(path.join(aiDir(), 'walk', `${key}.json`), 'utf8')).fixes || []; } catch { /* 直しはまだ無い */ }
   return { rle: walkBundle.walk.maps[key], links: walkBundle.links[key] || [], fixes };
 }
+// 記録の確かな点から学んだこと（web/src/learn.js、MCP と同じ）も足す。学べなくても地図は出す
+const learnModPath = name => (app.isPackaged ? path.join(process.resourcesPath, 'mcp', name) : path.join(__dirname, '..', 'web', 'src', name));
+async function walkWithLearned(key) {
+  const wd = walkDataOf(key); if (!wd) return null;
+  try {
+    const W = await import(pathToFileURL(learnModPath('walk.js')).href), L = await import(pathToFileURL(learnModPath('learn.js')).href);
+    const dir = path.join(aiDir(), 'track'), tracks = [];
+    for (const f of (fs.existsSync(dir) ? fs.readdirSync(dir) : [])) { if (!f.endsWith('.json')) continue; try { const tr = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); if (tr.stage_key === key) tracks.push(tr); } catch { /* 飛ばす */ } }
+    const sup = new Set(wd.fixes.filter(f => f.kind === 'suppress' || (String(f.id).startsWith('L-') && f.status === 'removed')).map(f => f.id));
+    const learned = L.learnFromTracks(tracks, W.buildWalk(wd.rle, wd.links, wd.fixes), sup);
+    return { ...wd, fixes: [...wd.fixes, ...learned.fixes], learned: learned.counts };
+  } catch { return wd; }
+}
 ipcMain.handle('track:map', async (_e, key) => {
   if (!MAP_KEY_RE.test(String(key))) return { ok: false, reason: 'bad-key' };
   try {
     const webp = path.join(stageMapsDir(), `${key}-MINI.webp`);
-    if (fs.existsSync(webp)) return { ok: true, dataUrl: 'data:image/webp;base64,' + fs.readFileSync(webp).toString('base64'), walk: walkDataOf(key) };
+    if (fs.existsSync(webp)) return { ok: true, dataUrl: 'data:image/webp;base64,' + fs.readFileSync(webp).toString('base64'), walk: await walkWithLearned(key) };
     const png = path.join(aiDir(), 'maps', `${key}-MINI.png`); // 同梱が無いときだけ、MCP が作った PNG を使う
     if (fs.existsSync(png)) return { ok: true, dataUrl: 'data:image/png;base64,' + fs.readFileSync(png).toString('base64') };
     return { ok: false, reason: 'no-map' };

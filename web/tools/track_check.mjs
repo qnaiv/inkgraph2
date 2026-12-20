@@ -149,6 +149,33 @@ check(eq([...mp(py, px)], [0, 230, 255]), '升目の画像に見つけたリス�
   check(keysW.length === 125 && bad.length === 0, '同梱の通れる床は全部の地図にあり、リスポーン地点は床の上', bad.join(','));
 }
 
+// 13. 自分で学ぶ（web/src/learn.js）
+{
+  const Wk = await import('../src/walk.js'), L = await import('../src/learn.js'), N = Wk.WALK_W * Wk.WALK_H;
+  const base = new Uint8Array(N); for (let i = 0; i < N; i++) { const c = Wk.cellCenter(i); if (c.x >= 240 && c.x < 1200 && c.y >= 240 && c.y < 840 && !(c.x >= 600 && c.x < 660 && c.y < 780)) base[i] = 1; }
+  const w = Wk.buildWalk(Wk.encodeRLE(base));
+  const corr = (t, ox, oy, x, y) => ({ t, x, y, src: 'human', conf: 1, orig: { x: ox, y: oy, src: 'claude', conf: 0.5 } });
+  const trA = { id: 'a', points: [corr(10, 900, 300, 1000, 700), { t: 20, x: 400, y: 300, src: 'human', conf: 1 }, { t: 22, x: 900, y: 300, src: 'map_open', conf: 1 }, { t: 40, x: 120, y: 120, src: 'human', conf: 1 }] };
+  const trB = { id: 'b', points: [corr(30, 905, 310, 1010, 690)] };
+  const l1 = L.learnFromTracks([trA], w);
+  check(l1.fixes.some(f => f.kind === 'floor' && Wk.cellIndex(f.at.x, f.at.y) === Wk.cellIndex(120, 120)), '学ぶ: 人が直した点が通れない所にあれば、そこを床にする');
+  check(l1.candidates.length === 1 && !l1.fixes.some(f => f.kind === 'drop') && l1.remaps.length === 0, '学ぶ: 確かな点どうしが床の道で間に合わない近道は、1 回だけなら候補にとどめ、読み違いの癖は 1 回では使わない', JSON.stringify(l1.counts));
+  const trC = { id: 'c', points: [{ t: 50, x: 400, y: 300, src: 'human', conf: 1 }, { t: 52, x: 900, y: 300, src: 'human', conf: 1 }] };
+  const l2 = L.learnFromTracks([trA, trB, trC], w);
+  check(l2.fixes.some(f => f.kind === 'drop' && f.evidence.length === 2) && l2.remaps.length === 1 && l2.remaps[0].n === 2, '学ぶ: 2 回見つかった近道は使い、同じ直しが 2 回あった升目は読み違いの癖として覚える', JSON.stringify(l2.counts));
+  const w2 = Wk.buildWalk(Wk.encodeRLE(base), [], l2.fixes), p2 = Wk.findPath(w2, { x: 400, y: 300 }, { x: 900, y: 300 });
+  check(p2 && Wk.pathLength(p2) < 700, '学んだ近道は、次の道さがしに使われる', p2 && Math.round(Wk.pathLength(p2)));
+  const ap = L.applyRemaps([{ t: 5, x: 898, y: 302, conf: 0.6, src: 'claude' }, { t: 6, x: 898, y: 302, conf: 1, src: 'claude', anchor: 'respawn' }], l2.remaps);
+  check(ap.moved === 1 && ap.points[0].remapped && Math.abs(ap.points[0].x - 1005) <= 1 && ap.points[0].conf === 0.48 && ap.points[1].x === 898, '学ぶ: 癖に当たる推定点だけを寄せて自信を少し下げ、確かな点は動かさない', JSON.stringify(ap.points[0]));
+  const l3 = L.learnFromTracks([trA, trB, trC], w, new Set([l2.remaps[0].id, ...l2.fixes.map(f => f.id)]));
+  check(l3.remaps.length === 0 && l3.fixes.length === 0, '学ぶ: 取り消した学びは使わない');
+  const img = Uint8Array.from({ length: 2304 }, (_, i) => (i * 7) % 251), other = Uint8Array.from({ length: 2304 }, (_, i) => (i * 13 + 50) % 199);
+  const bs = L.bestSample(img, [{ match: 'x', t: 1, x: 10, y: 10, v: other }, { match: 'y', t: 2, x: 20, y: 20, v: img }, { match: 'self', t: 3, x: 30, y: 30, v: img }], { exclude: 'y' });
+  check(Math.abs(L.similarity(img, img) - 1) < 1e-9 && bs && bs.match === 'self', '景色の見本: 似た絵を選び、除く試合の見本は使わない', bs && bs.match);
+  const kept = T.normalizeTrack({ grid: { x0: 0, y0: 0, cols: 40, rows: 22, cell: 48 }, points: [corr(1, 10, 10, 20, 20), { t: 3, x: 50, y: 50, src: 'claude', snapped: true, ox: 5, oy: 5, too_fast: true }] });
+  check(kept.points[0].orig && kept.points[0].orig.x === 10 && kept.points[1].snapped && kept.points[1].ox === 5 && kept.points[1].too_fast, '記録は、直す前の推定と床に寄せた印を残す');
+}
+
 // 10. 同梱のステージ地図（全 25 ステージ × 5 ルール）
 {
   const dir = new URL('../../assets/stage-maps/', import.meta.url), fs = await import('node:fs');

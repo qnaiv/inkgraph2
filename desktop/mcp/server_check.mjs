@@ -187,7 +187,7 @@ finally { s3.stop(); fs.rmSync(dir3, { recursive: true, force: true }); fs.rmSyn
   fs.writeFileSync(path.join(dir5, 'maps', '3-RM-MINI.png'), mini); // マテガイ放水路 × ガチホコバトル（ネットに取りに行かない）
   const vdir5 = fs.mkdtempSync(path.join(os.tmpdir(), 'inkgraph-vid5-')), vfile5 = path.join(vdir5, 't.mp4');
   const vid5 = ffmpegOk && spawnSync(process.env.INKGRAPH_FFMPEG || 'ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=1280x720:rate=10:duration=12', '-pix_fmt', 'yuv420p', vfile5]).status === 0;
-  const REC5 = [rec('t1', iso(20), { rule: 'ガチホコバトル', stage: 'マテガイ放水路', battle_sec: 8, deaths: [5], kills: [2], alive_series: [[0, 4, 4], [1, 4, 3], [6, 3, 4]], diag: {}, count_series: [], video: { path: vfile5, file: 't.mp4', t0: 0, battle_start_pos: 3, bytes: 1 } }), rec('t2', iso(10), { rule: 'ガチホコバトル', stage: '知らないステージ', diag: {} }), rec('t3', iso(5), { rule: 'ガチエリア', stage: 'タカアシ経済特区', diag: {} })];
+  const REC5 = [rec('t1', iso(20), { rule: 'ガチホコバトル', stage: 'マテガイ放水路', battle_sec: 8, deaths: [5], kills: [2], alive_series: [[0, 4, 4], [1, 4, 3], [6, 3, 4]], diag: {}, count_series: [], video: { path: vfile5, file: 't.mp4', t0: 0, battle_start_pos: 3, bytes: 1 } }), rec('t2', iso(10), { rule: 'ガチホコバトル', stage: '知らないステージ', diag: {} }), rec('t3', iso(5), { rule: 'ガチエリア', stage: 'タカアシ経済特区', diag: {} }), rec('t1b', iso(4), { rule: 'ガチホコバトル', stage: 'マテガイ放水路', battle_sec: 8, deaths: [], kills: [], diag: {}, video: { path: vfile5, file: 't.mp4', t0: 0, battle_start_pos: 3, bytes: 1 } })];
   fs.writeFileSync(path.join(dir5, 'records.json'), JSON.stringify(REC5));
   const s5 = start(dir5);
   try {
@@ -239,6 +239,26 @@ finally { s3.stop(); fs.rmSync(dir3, { recursive: true, force: true }); fs.rmSyn
       const lw = jsonOf(toolText(await s5.call('tools/call', { name: 'list_walk_fixes', arguments: { id: 't3' } })));
       check(!rm.result.isError && lw.count === 1 && lw.active === 0 && lw.fixes[0].status === 'removed' && lw.fixes[0].removed_reason === '見直したら段差だった', '(D147-18) remove_walk_fix: 消さずに取り消しの印と理由を残す', JSON.stringify(lw).slice(0, 160));
     } else console.log('SKIP (D147-15〜18) ffmpeg が無い');
+    // D147（自分で学ぶ）: ほかの記録の人の直しから読み違いの癖を学んで寄せ、確かな点のコマを景色の見本にして手がかりを出す
+    if (ffmpegOk && vid5) {
+      const wTrack = (id, pts) => fs.writeFileSync(path.join(dir5, 'track', `${id}.json`), JSON.stringify({ id, stage_key: '18-SZ', grid: smj3grid(), spawn: null, points: pts }));
+      const smj3 = jsonOf((await s5.call('tools/call', { name: 'get_stage_map', arguments: { id: 't3' } })).result.content[0].text), smj3grid = () => smj3.grid;
+      const at = c => { const L2 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', g3 = smj3.grid; return { x: g3.x0 + (L2.indexOf(c[0]) + 0.5) * 48, y: g3.y0 + (Number(c.slice(1)) - 0.5) * 48 }; };
+      const o = at('H10'), q = at('K13');
+      wTrack('h1', [{ t: 10, ...q, src: 'human', conf: 1, orig: { ...o, src: 'claude', conf: 0.5 } }]);
+      wTrack('h2', [{ t: 30, ...q, src: 'human', conf: 1, orig: { ...o, src: 'claude', conf: 0.5 } }]);
+      const sv4 = jsonOf(toolText(await s5.call('tools/call', { name: 'save_track', arguments: { id: 't3', points: [{ t: 0, cell: 'D17', conf: 1, anchor: 'respawn' }, { t: 6, cell: 'H10', conf: 0.6 }] } })));
+      const t3b = JSON.parse(fs.readFileSync(path.join(dir5, 'track', 't3.json'), 'utf8')), p6 = t3b.points.find(p => p.t === 6);
+      check(sv4.learned && sv4.learned.remap === 1 && sv4.learned.remapped_here === 1 && p6.remapped && p6.cell === 'K13', '(D147-19) save_track: ほかの記録で人が 2 回同じように直した升目の推定は、その場所へ寄せる', JSON.stringify(sv4.learned) + ' ' + JSON.stringify(p6));
+      const lw2 = jsonOf(toolText(await s5.call('tools/call', { name: 'list_walk_fixes', arguments: { id: 't3' } })));
+      const rid = lw2.learned && lw2.learned.remaps[0] && lw2.learned.remaps[0].id;
+      await s5.call('tools/call', { name: 'remove_walk_fix', arguments: { id: 't3', fix_id: rid || 'L-x', reason: '試しに取り消す' } });
+      const lw3 = jsonOf(toolText(await s5.call('tools/call', { name: 'list_walk_fixes', arguments: { id: 't3' } })));
+      check(rid && lw2.learned.remaps[0].evidence.length === 2 && lw3.learned.remaps.length === 0, '(D147-20) list_walk_fixes: 学んだことを根拠つきで見せ、remove_walk_fix で取り消せる', JSON.stringify(lw2.learned && lw2.learned.remaps));
+      const tf5 = await s5.call('tools/call', { name: 'get_trace_frames', arguments: { id: 't1b', from: 0, to: 8, interval: 2 } });
+      const tf5j = jsonOf(tf5.result.content[tf5.result.content.length - 1].text);
+      check(!tf5.result.isError && tf5j.samples >= 1 && tf5j.hints.some(h => h.from.match === 't1' && h.score > 0.9) && !tf5j.hints.some(h => h.from.match === 't1b'), '(D147-21) get_trace_frames: ほかの試合の確かな点のコマを見本にして、似た景色のコマに升目の手がかりを付ける', JSON.stringify(tf5j.hints).slice(0, 200));
+    }
     const gt2 = await s5.call('tools/call', { name: 'get_track', arguments: { id: 't2' } });
     check(gt2.result.isError === true && toolText(gt2).includes('まだありません'), '(D147-10) get_track: 記録の無い試合は作り方を返す');
     if (vid5) {

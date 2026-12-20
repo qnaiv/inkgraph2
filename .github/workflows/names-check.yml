@@ -17,6 +17,7 @@ on:
       - 'desktop/mcp/png_grid.mjs'
       - 'assets/stage-maps/**'
       - 'web/src/walk.js'
+      - 'web/src/learn.js'
       - '.github/workflows/names-check.yml'
   push:
     branches:
@@ -36,6 +37,7 @@ on:
       - 'desktop/mcp/png_grid.mjs'
       - 'assets/stage-maps/**'
       - 'web/src/walk.js'
+      - 'web/src/learn.js'
       - '.github/workflows/names-check.yml'
   workflow_dispatch:
 

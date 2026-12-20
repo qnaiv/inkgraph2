@@ -116,7 +116,7 @@ export function fitToFloor(points, walk, { maxSpeed = 160, deaths = [] } = {}) {
     snapped++; return { ...p, ox: p.ox ?? p.x, oy: p.oy ?? p.y, x: n.x, y: n.y, snapped: true };
   });
   for (let i = 1; i < out.length; i++) {
-    const a = out[i - 1], b = out[i]; if (FIRM(b) || b.anchor === 'respawn' || a.anchor === 'jump' || b.anchor === 'jump') continue;
+    const a = out[i - 1], b = out[i]; if (FIRM(b) || b.too_fast || b.anchor === 'respawn' || a.anchor === 'jump' || b.anchor === 'jump') continue; // 前の保存で印を付けた点は、もう一度は下げない
     if (deaths.some(d => d > a.t && d <= b.t)) continue;
     const dt = b.t - a.t; if (!(dt > 0) || dt > 8) continue;
     const path = findPath(walk, a, b), dist = path ? pathLength(path) : Math.hypot(b.x - a.x, b.y - a.y) * 1.5;

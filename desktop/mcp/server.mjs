@@ -86,6 +86,11 @@ function loadWalkMod() {
   if (!walkPromise) walkPromise = (async () => { for (const p of [path.join(HERE, 'walk.js'), path.join(HERE, '..', '..', 'web', 'src', 'walk.js')]) if (fs.existsSync(p)) return import(pathToFileURL(p).href); throw new Error('walk.js が見つかりません'); })();
   return walkPromise;
 }
+let learnPromise = null;
+function loadLearnMod() {
+  if (!learnPromise) learnPromise = (async () => { for (const p of [path.join(HERE, 'learn.js'), path.join(HERE, '..', '..', 'web', 'src', 'learn.js')]) if (fs.existsSync(p)) return import(pathToFileURL(p).href); throw new Error('learn.js が見つかりません'); })();
+  return learnPromise;
+}
 const SIDE_FILE_RE = /^[0-9A-Za-z_]{1,120}\.json$/;
 const safeId = id => String(id).replace(/[^0-9A-Za-z]/g, '_'); // fix_pack.js と同じ
 function loadSidecar(id) {
@@ -265,6 +270,46 @@ function bundledWalkOf(key) {
 const readWalkFixes = key => { try { const j = JSON.parse(fs.readFileSync(walkFixFile(key), 'utf8')); return Array.isArray(j.fixes) ? j.fixes : []; } catch { return []; } };
 const writeWalkFixes = (key, fixes) => { fs.mkdirSync(walkFixDir(), { recursive: true }); writeAtomic(walkFixFile(key), JSON.stringify({ key, note: 'Claude や人が分析しながら書き足した、通れる床の直し（web/src/walk.js の buildWalk）。取り消しは status: removed', fixes }, null, 1)); };
 async function walkFor(key) { const b = bundledWalkOf(key); if (!b) return null; const W = await loadWalkMod(); return W.buildWalk(b.rle, b.links, readWalkFixes(key)); }
+/** その地図の記録すべて（学ぶ元）。デスの時刻は records から足す */
+function tracksForKey(key) {
+  let files = []; try { files = fs.readdirSync(trackDir()).filter(f => f.endsWith('.json')); } catch { return []; }
+  const recs = new Map(); try { for (const r of loadRecords()) recs.set(safeId(r.id), r); } catch { /* 記録がまだ無い */ }
+  const out = [];
+  for (const f of files) { try { const tr = JSON.parse(fs.readFileSync(path.join(trackDir(), f), 'utf8')); if (tr.stage_key !== key) continue; const r = recs.get(f.replace(/\.json$/, '')); out.push({ ...tr, deaths: (r && r.deaths) || [] }); } catch { /* 壊れた記録は飛ばす */ } }
+  return out;
+}
+/** 学んだこと（learn.js）。取り消した学びは ai-export/walk/<鍵>.json に suppress で残っている */
+async function learnedFor(key) {
+  const base = await walkFor(key); if (!base) return null;
+  const L = await loadLearnMod(), sup = new Set(readWalkFixes(key).filter(f => f.kind === 'suppress' || (String(f.id).startsWith('L-') && f.status === 'removed')).map(f => f.id));
+  return L.learnFromTracks(tracksForKey(key), base, sup);
+}
+/** 書き足しと学びを重ねた、使う地図 */
+async function walkWithLearned(key) {
+  const b = bundledWalkOf(key); if (!b) return { walk: null, learned: null };
+  const W = await loadWalkMod(), learned = await learnedFor(key);
+  return { walk: W.buildWalk(b.rle, b.links, [...readWalkFixes(key), ...(learned ? learned.fixes : [])]), learned };
+}
+// ---- 景色の見本（確かな点のコマを 64x36 の白黒にしてためる。ai-export/samples/<鍵>.json） ----
+const sampleFile = key => path.join(exportDir(), 'samples', `${key}.json`);
+const readSamples = key => { try { return JSON.parse(fs.readFileSync(sampleFile(key), 'utf8')).samples || []; } catch { return []; } };
+const MAX_SAMPLES = 3000, SAMPLE_BYTES = 64 * 36;
+async function grayAt(file, pos) { const r = await runFfmpeg(['-v', 'error', '-ss', Math.max(0, pos).toFixed(3), '-i', file, '-frames:v', '1', '-vf', 'scale=64:36,format=gray', '-f', 'rawvideo', '-']); return r.ok && r.buf.length >= SAMPLE_BYTES ? r.buf.subarray(0, SAMPLE_BYTES) : null; }
+/** その地図の記録の確かな点のうち、まだ見本に無いものを足す（1 回で最大 limit 枚） */
+async function syncSamples(key, limit = 40) {
+  const L = await loadLearnMod(), samples = readSamples(key), have = new Set(samples.map(s => `${s.match}@${s.t}`)); let added = 0;
+  const recs = new Map(); try { for (const r of loadRecords()) recs.set(String(r.id), r); } catch { return { added, total: samples.length }; }
+  for (const tr of tracksForKey(key)) {
+    const r = recs.get(String(tr.id)); if (!r) continue; const st = videoState(r), off = st.ok ? num(st.v.battle_start_pos) : NaN; if (!st.ok || !Number.isFinite(off)) continue;
+    for (const p of tr.points) {
+      if (added >= limit) break; if (!L.FIRM_POINT(p) || have.has(`${tr.id}@${p.t}`)) continue;
+      const g = await grayAt(st.v.path, off + p.t); if (!g) continue;
+      samples.push({ match: String(tr.id), t: p.t, x: p.x, y: p.y, src: p.src, v: Buffer.from(g).toString('base64'), added: new Date().toISOString() }); have.add(`${tr.id}@${p.t}`); added++;
+    }
+  }
+  if (added) { const keep = samples.slice(-MAX_SAMPLES); fs.mkdirSync(path.dirname(sampleFile(key)), { recursive: true }); writeAtomic(sampleFile(key), JSON.stringify({ key, note: '確かな点（人が直した・地図で見た・リスポーンなど）のコマを 64x36 の白黒にした見本。get_trace_frames の手がかりに使う', samples: keep })); }
+  return { added, total: Math.min(samples.length, MAX_SAMPLES) };
+}
 
 /** 地図画像（MINI）を手元に置く。アプリに同梱した WebP を、同梱の ffmpeg で PNG にして ai-export/maps/ に置く（この MCP は node だけで動き、WebP を読めないため。ネットには取りに行かない）。
  *  升目とリスポーン地点は、同梱の meta.json（元の PNG から求めたもの）を使う。手元にだけある画像は、ここで一度だけ求めて残す */
@@ -445,7 +490,7 @@ const TOOLS = [
   },
   {
     name: 'list_walk_fixes',
-    description: 'D147 通れる床の地図への直しの一覧（取り消したものも含む）。id（試合）か stage と rule で地図を選ぶ。見直して、間違いは remove_walk_fix で取り消す。',
+    description: 'D147 通れる床の地図への直しの一覧（取り消したものも含む）と、記録の確かな点から自動で学んだこと（learned: 床・近道・読み違いの癖。根拠の試合と秒つき）。id（試合）か stage と rule で地図を選ぶ。見直して、間違いは remove_walk_fix で取り消す。',
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, stage: { type: 'string' }, rule: { type: 'string' } }, additionalProperties: false }
   },
   {
@@ -581,7 +626,20 @@ async function callTool(name, args = {}) {
         content.push({ type: 'text', text: `まとめ ${i + 1}: ${ts.map((t, k) => `${pos[k]} ${t} 秒`).join('・')}` });
         content.push({ type: 'image', data: buf.toString('base64'), mimeType: 'image/jpeg' });
       });
-      content.push({ type: 'text', text: pretty({ from, to: r1(to), interval, frames: Math.ceil(span / interval), next_from: to < end - 0.01 ? r1(to) : null, battle_sec: r.battle_sec }) });
+      // 景色の見本からの手がかり（別の試合の確かな点のコマに似ていれば、その升目）。見本はここで最新にする
+      let hints = [], samples_n = 0;
+      try {
+        const { T, key } = await mapTarget({ id: args.id }), map = await ensureMap(key, T), L = await loadLearnMod();
+        await syncSamples(key); const samples = readSamples(key).map(sm => ({ ...sm, v: Buffer.from(sm.v, 'base64') })); samples_n = samples.length;
+        if (samples.length) {
+          const gr = await runFfmpeg(['-v', 'error', '-ss', (from + off).toFixed(3), '-t', span.toFixed(3), '-i', st.v.path, '-vf', `fps=1/${interval},scale=64:36,format=gray`, '-f', 'rawvideo', '-'], TRACE_TIMEOUT_MS);
+          if (gr.ok) for (let k = 0; (k + 1) * SAMPLE_BYTES <= gr.buf.length; k++) {
+            const b = L.bestSample(gr.buf.subarray(k * SAMPLE_BYTES, (k + 1) * SAMPLE_BYTES), samples, { exclude: String(r.id), min: 0.85 });
+            if (b) hints.push({ t: r1(from + k * interval), cell: T.xyToCell(b.x, b.y, map.grid), score: Math.round(b.score * 100) / 100, from: { match: b.match, t: b.t, src: b.src } });
+          }
+        }
+      } catch { /* 見本が使えなくても、コマは返す */ }
+      content.push({ type: 'text', text: pretty({ from, to: r1(to), interval, frames: Math.ceil(span / interval), next_from: to < end - 0.01 ? r1(to) : null, battle_sec: r.battle_sec, hints, samples: samples_n, hints_note: hints.length ? 'hints は、別の試合の確かな点のコマに景色が似ているコマと、そのときの升目（score は似ている度合い 0〜1）。コマを見て景色が合っていれば、その升目を conf 0.7 くらいで使ってよい（読み込みが減る）。合わなければ無視する' : undefined }) });
       return { content };
     }
     if (name === 'save_track') {
@@ -600,16 +658,19 @@ async function callTool(name, args = {}) {
       const tr = T.normalizeTrack(T.mergeHuman(prev, raw));
       const rejected = tr.rejected; delete tr.rejected;
       // 通れる床に合わせる: 場外などに置いた推定点は近くの床へ寄せ、床の道で速すぎる点は自信を下げる（確かな点・人が直した点は動かさない）
-      let fit = null;
-      const walk = await walkFor(key);
+      // 学んだこと（ほかの記録の人の直し・確かな点）も使う: 読み違いの癖に当たる推定点は寄せ、学んだ床と近道を地図に足す
+      let fit = null, remapped = 0;
+      const { walk, learned } = await walkWithLearned(key);
       if (walk && tr.points.length) {
-        const W = await loadWalkMod(); fit = W.fitToFloor(tr.points, walk, { deaths: r.deaths || [] });
-        tr.points = fit.points.map(p => p.snapped ? { ...p, cell: T.xyToCell(p.x, p.y, tr.grid), zone: T.zoneAt(p.x, p.y, tr.spawn) } : p);
+        const W = await loadWalkMod(), L = await loadLearnMod();
+        const rm = L.applyRemaps(tr.points, learned ? learned.remaps : []); remapped = rm.moved;
+        fit = W.fitToFloor(rm.points, walk, { deaths: r.deaths || [] });
+        tr.points = fit.points.map(p => (p.snapped || p.remapped) ? { ...p, cell: T.xyToCell(p.x, p.y, tr.grid), zone: T.zoneAt(p.x, p.y, tr.spawn) } : p);
       }
       if (!tr.points.length) return fail(`点が 1 つも読めませんでした。cell は get_stage_map の升目（例 K12）で渡してください${rejected ? `（読めなかった: ${rejected.join(', ')}）` : ''}`);
       writeAtomic(trackFile(r.id), JSON.stringify(tr));
       const sum = T.summarizeTrack(tr, { battle_sec: num(r.battle_sec), deaths: r.deaths || [], kills: r.kills || [], alive_series: r.alive_series || null });
-      return text(pretty({ saved: trackFile(r.id), points: tr.points.length, rejected: rejected || [], floor: fit ? { snapped: fit.snapped, too_fast: fit.slowed, snapped_at: tr.points.filter(p => p.snapped).map(p => p.t).slice(0, 30), too_fast_at: tr.points.filter(p => p.too_fast).map(p => p.t).slice(0, 30) } : null, summary: sum, note: 'InkGraph の試合の詳細の「移動」で見られます。人が点を直すと、次に記録しても直した点が残ります。floor.snapped は床でない所に置いて近くの床へ寄せた点、too_fast は床の道では間に合わない点（自信を半分にした）。寄せた所が実は通れる（インクレール・段差など）なら add_walk_fix で通れる地図を直す' }));
+      return text(pretty({ saved: trackFile(r.id), points: tr.points.length, rejected: rejected || [], learned: learned ? { ...learned.counts, remapped_here: remapped } : null, floor: fit ? { snapped: fit.snapped, too_fast: fit.slowed, snapped_at: tr.points.filter(p => p.snapped).map(p => p.t).slice(0, 30), too_fast_at: tr.points.filter(p => p.too_fast).map(p => p.t).slice(0, 30) } : null, summary: sum, note: 'InkGraph の試合の詳細の「移動」で見られます。人が点を直すと、次に記録しても直した点が残ります。floor.snapped は床でない所に置いて近くの床へ寄せた点、too_fast は床の道では間に合わない点（自信を半分にした）。寄せた所が実は通れる（インクレール・段差など）なら add_walk_fix で通れる地図を直す' }));
     }
     if (name === 'add_walk_fix') {
       const { T, key } = await mapTarget({ id: args.id }), map = await ensureMap(key, T), W = await loadWalkMod();
@@ -622,13 +683,19 @@ async function callTool(name, args = {}) {
     }
     if (name === 'list_walk_fixes' || name === 'remove_walk_fix') {
       const { T, key } = await mapTarget({ id: args.id, stage: args.stage, rule: args.rule }), map = await ensureMap(key, T), fixes = readWalkFixes(key);
+      if (name === 'remove_walk_fix' && String(args.fix_id).startsWith('L-')) { // 学んだことの取り消しは、記録から毎回作り直すので suppress として残す
+        if (fixes.some(x => x.id === args.fix_id)) return fail(`${args.fix_id} はもう取り消してあります`);
+        fixes.push({ id: String(args.fix_id), kind: 'suppress', status: 'removed', by: 'claude', removed: new Date().toISOString(), removed_reason: String(args.reason || '').slice(0, 300) }); writeWalkFixes(key, fixes);
+        return text(pretty({ key, removed: args.fix_id, note: '学んだことを取り消しました（次から使いません）' }));
+      }
       if (name === 'remove_walk_fix') {
         const f = fixes.find(x => x.id === args.fix_id); if (!f) return fail(`直し ${args.fix_id} が見つかりません（list_walk_fixes で確かめる）`);
         f.status = 'removed'; f.removed = new Date().toISOString(); f.removed_reason = String(args.reason || '').slice(0, 300); writeWalkFixes(key, fixes);
         return text(pretty({ key, removed: f.id, active: fixes.filter(x => x.status !== 'removed').length }));
       }
       const cellOf = p => (p ? T.xyToCell(p.x, p.y, map.grid) : null);
-      return text(pretty({ key, count: fixes.length, active: fixes.filter(f => f.status !== 'removed').length, fixes: fixes.map(f => ({ id: f.id, kind: f.kind, status: f.status, from: cellOf(f.from), to: cellOf(f.to), at: cellOf(f.at), radius_cells: f.radius ? Math.round(f.radius / map.grid.cell * 100) / 100 : undefined, oneway: f.oneway, note: f.note, evidence: f.evidence, by: f.by, added: f.added, removed_reason: f.removed_reason })), shared: (bundledWalkOf(key) || { links: [] }).links.length }));
+      const learned = await learnedFor(key), lv = l => ({ id: l.id, kind: l.kind, from: cellOf(l.from), to: cellOf(l.to), at: cellOf(l.at), evidence: l.evidence });
+      return text(pretty({ key, learned: learned ? { used: learned.fixes.map(lv), candidates: learned.candidates.map(lv), remaps: learned.remaps.map(m => ({ id: m.id, to: cellOf(m.to), n: m.n, total: m.total, evidence: m.evidence })), note: '記録の確かな点から自動で学んだこと。間違いは remove_walk_fix（fix_id に L- の id）で取り消す。candidates は 1 回だけ見つかった近道で、まだ使っていない' } : null, count: fixes.length, active: fixes.filter(f => f.status !== 'removed').length, fixes: fixes.filter(f => f.kind !== 'suppress').map(f => ({ id: f.id, kind: f.kind, status: f.status, from: cellOf(f.from), to: cellOf(f.to), at: cellOf(f.at), radius_cells: f.radius ? Math.round(f.radius / map.grid.cell * 100) / 100 : undefined, oneway: f.oneway, note: f.note, evidence: f.evidence, by: f.by, added: f.added, removed_reason: f.removed_reason })), shared: (bundledWalkOf(key) || { links: [] }).links.length }));
     }
     if (name === 'get_track') {
       const r = needRecord(args.id), T = await loadTrackMod(), tr = readTrack(r.id);

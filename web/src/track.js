@@ -68,6 +68,10 @@ export function normalizeTrack(raw) {
     const o = { t: r1(t), x: xy.x, y: xy.y, cell: xyToCell(xy.x, xy.y, grid), conf: src === 'human' ? 1 : conf, src };
     if (p.anchor) o.anchor = String(p.anchor).slice(0, 20);
     if (p.note) o.note = String(p.note).slice(0, 60);
+    // D147（自分で学ぶ）: 人が直す前の推定（orig）と、床に寄せた・癖で寄せた・速すぎた印は残す
+    if (p.orig && Number.isFinite(p.orig.x) && Number.isFinite(p.orig.y)) o.orig = { x: r1(p.orig.x), y: r1(p.orig.y), src: SRC.includes(p.orig.src) ? p.orig.src : 'claude', conf: Number.isFinite(p.orig.conf) ? p.orig.conf : null };
+    if (Number.isFinite(p.ox) && Number.isFinite(p.oy)) { o.ox = r1(p.ox); o.oy = r1(p.oy); }
+    if (p.snapped) o.snapped = true; if (p.too_fast) o.too_fast = true; if (p.remapped) o.remapped = String(p.remapped).slice(0, 60);
     o.zone = zoneAt(o.x, o.y, spawn);
     points.push(o);
   }
