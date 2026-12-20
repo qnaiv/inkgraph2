@@ -95,5 +95,17 @@ const mp = (y, x) => marked.data.slice(((y) * marked.width + x) * 4, ((y) * mark
 const px = both.spawns.yellow.x - both.grid.x0 + 30 + 27, py = both.spawns.yellow.y - both.grid.y0 + 30;
 check(eq([...mp(py, px)], [0, 230, 255]), '升目の画像に見つけたリスポーン地点の印を描く');
 
+
+// 9. 表示範囲（古い升目で保存した記録でもリスポーンが切れない）
+{
+  const oldTrack = { grid: { x0: 400, y0: 200, cols: 20, rows: 14, cell: 48 }, spawn: { own: { x: 560, y: 900 }, enemy: { x: 1360, y: 150 } }, points: [{ t: 0, x: 700, y: 500 }] };
+  const vb = T.viewBoxFor(oldTrack);
+  check(vb[1] <= 150 - 48 && vb[0] === 400 && vb[1] + vb[3] >= 900 + 48, '表示範囲は升目の外にあるリスポーンも含める', JSON.stringify(vb));
+  const inside = T.viewBoxFor({ grid: { x0: 400, y0: 100, cols: 24, rows: 18, cell: 48 }, spawn: { own: { x: 560, y: 800 }, enemy: { x: 1360, y: 200 } }, points: [] });
+  check(eq(inside, [400, 100, 1152, 864]), '升目の中に収まる記録は表示範囲が変わらない', JSON.stringify(inside));
+  const edge = T.viewBoxFor({ grid: { x0: 0, y0: 0, cols: 40, rows: 22, cell: 48 }, spawn: { own: { x: 10, y: 1070 } }, points: [] });
+  check(edge[0] === 0 && edge[1] === 0 && edge[2] === 1920 && edge[3] === 1080, '表示範囲は地図の外に出さない', JSON.stringify(edge));
+}
+
 console.log(fails ? `\n${fails} 件失敗` : '\nすべて PASS');
 process.exit(fails ? 1 : 0);

@@ -1,7 +1,7 @@
 // D147: 試合の詳細の「移動」。Claude がコマから読んだ移動の記録（ai-export/track/<試合ID>.json）を、ステージ地図の上に線で描く。
 // 線の色は人数差（緑＝有利・赤＝不利・白＝同数）。× デス・★ キル・◆ スペシャル。点はドラッグで直せる（直した点は人の点になり、Claude が記録し直しても残る）。
 // 時刻のつまみは録画と連動する（デスクトップ版で録画がある試合）。
-import { ZONES, normalizeTrack, posAt, manAt, xyToCell, zoneAt } from './track.js';
+import { ZONES, normalizeTrack, posAt, manAt, xyToCell, zoneAt, viewBoxFor } from './track.js';
 import { mss } from './analysis.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -19,7 +19,7 @@ export const trackHintHTML = () => '<div class="muted" style="font-size:var(--fs
 export function mountTrackView(el, opts) {
   let track = opts.track;
   const g = track.grid, end = Math.max(1, opts.battleSec || (track.points.length ? track.points[track.points.length - 1].t : 1));
-  const vb = [g.x0, g.y0, g.cols * g.cell, g.rows * g.cell];
+  const vb = viewBoxFor(track); // D147: 升目の範囲＋両リスポーン＋全部の点
   const deaths = opts.deaths || [], kills = opts.kills || [], specials = opts.specials || [];
   let cur = 0, recentOnly = false, dragging = null;
 
