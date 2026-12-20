@@ -1106,6 +1106,14 @@ button, input, select {
   grid-column: 1 / -1;
 }
 
+.detail-tl-group {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  min-width: 0;
+}
+
 .detail-events-card {
   min-width: 0;
 }
@@ -2277,11 +2285,20 @@ tr.added td {
   grid-template-areas: "rec evt rv" "tl tl tl";
 }
 .detail-body.has-rec #rec-top-card { grid-area: rec; }
-.detail-body.has-rec > .detail-timeline-card:not(#rec-top-card) { grid-area: tl; }
+/* D147: タイムライン・Scanner の読み・移動は 1 つの縦の束にして、同じ場所（tl）に重ならないようにする */
+.detail-body.has-rec > .detail-tl-group { grid-area: tl; }
 .detail-body.has-rec .detail-events-card { grid-area: evt; position: relative; overflow: hidden; min-height: 0; padding: 0; }
 .detail-body.has-rec .evt-scroll { display: block; position: absolute; inset: 0; overflow: auto; padding: var(--sp-4); }
 .detail-body.has-rec .review-panel { grid-area: rv; position: relative; top: auto; width: auto; min-height: 0; overflow: hidden; }
 .detail-body.has-rec .rv-scroll { display: flex; flex-direction: column; gap: var(--sp-4); position: absolute; inset: 0; overflow: auto; }
+/* D147（2026-12-20、案A）: 録画の右の札を「移動｜出来事」で切り替える。移動の地図は録画と同じ高さに収める */
+.trk-pane, .side-tabs { display: none; }
+.detail-body.has-rec .detail-events-card.has-track .side-tabs { display: flex; position: absolute; top: 0; left: 0; right: 0; height: 44px; align-items: center; padding: 0 var(--sp-4); z-index: 1; background: var(--surface); border-bottom: 1px solid var(--border); }
+.detail-body.has-rec .detail-events-card.has-track .evt-scroll { top: 44px; }
+.detail-body.has-rec .detail-events-card.tab-trk .evt-scroll { display: none; }
+.detail-body.has-rec .detail-events-card.tab-trk .trk-pane { display: flex; flex-direction: column; position: absolute; inset: 44px 0 0 0; padding: var(--sp-3) var(--sp-4); overflow: auto; }
+.trk-pane #track-slot { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.trk-pane .track-map { flex: 1 1 0; min-height: 220px; max-height: none !important; }
 /* 幅が足りないときのレビューモード（1181〜1599px）: 確認パネルはタイムラインの下に回す（3 列だと出来事が細くなりすぎる） */
 @media (min-width: 1181px) and (max-width: 1599px) {
   .detail-body.has-rec.review-on { grid-template-columns: minmax(0, 600px) minmax(0, 1fr); grid-template-areas: "rec evt" "tl tl" "rv rv"; }
@@ -2291,6 +2308,9 @@ tr.added td {
 @media (max-width: 1180px) {
   .detail-body.has-rec, .detail-body.has-rec.review-on { grid-template-columns: minmax(0, 1fr); grid-template-areas: "rec" "evt" "tl" "rv"; }
   .detail-body.has-rec .detail-events-card { height: 340px; }
+  .detail-body.has-rec .detail-events-card.tab-trk { height: auto; }
+  .detail-body.has-rec .detail-events-card.tab-trk .trk-pane { position: static; padding-top: calc(44px + var(--sp-3)); }
+  .trk-pane .track-map { flex: none; height: auto; max-height: 520px !important; }
   .detail-body.has-rec .review-panel { overflow: visible; }
   .detail-body.has-rec .rv-scroll { display: contents; }
 }

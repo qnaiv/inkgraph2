@@ -12,6 +12,12 @@ on:
       - 'desktop/mcp/server_check.mjs'
       - 'web/src/scanner_reading.js'
       - 'web/tools/scanner_reading_check.mjs'
+      - 'web/src/track.js'
+      - 'web/tools/track_check.mjs'
+      - 'desktop/mcp/png_grid.mjs'
+      - 'assets/stage-maps/**'
+      - 'web/src/walk.js'
+      - 'web/src/learn.js'
       - '.github/workflows/names-check.yml'
   push:
     branches:
@@ -26,6 +32,12 @@ on:
       - 'desktop/mcp/server_check.mjs'
       - 'web/src/scanner_reading.js'
       - 'web/tools/scanner_reading_check.mjs'
+      - 'web/src/track.js'
+      - 'web/tools/track_check.mjs'
+      - 'desktop/mcp/png_grid.mjs'
+      - 'assets/stage-maps/**'
+      - 'web/src/walk.js'
+      - 'web/src/learn.js'
       - '.github/workflows/names-check.yml'
   workflow_dispatch:
 
@@ -47,3 +59,5 @@ jobs:
         run: node desktop/mcp/server_check.mjs
       - name: Scanner の読み（D142、対応表・変換・MCP の差し替え）
         run: node web/tools/scanner_reading_check.mjs
+      - name: 移動の記録（D147、升目・場所・要約・地図の升目づくり）
+        run: node web/tools/track_check.mjs

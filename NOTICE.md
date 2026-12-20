@@ -18,3 +18,7 @@ The full corresponding source of every build of InkGraph is this repository at t
 `web/public/scanner/assets/` holds images converted to PNG from https://github.com/sendou-ink/assets
 (the commit is in `web/public/scanner/assets/SOURCE.json`): weapon, sub, special, ability and mode icons, and the
 Scanner's glyph and stage-signature atlases. That repository does not state a license. Splatoon names and icons belong to Nintendo.
+
+`assets/stage-maps/` holds the stage maps from https://github.com/sendou-ink/assets (`assets/planner-maps/*-MINI.png`, the commit is in
+`assets/stage-maps/SOURCE.md`), converted to WebP, with grid and spawn data worked out from them (`assets/stage-maps/meta.json`).
+They are shown in InkGraph's movement view and used by its MCP server. That repository does not state a license. Splatoon stage art belongs to Nintendo.

@@ -127,6 +127,50 @@ ipcMain.handle('export:info', () => {
   return { dir, at, count, mcpPath: mcpServerPath(), execPath: process.execPath };
 });
 ipcMain.handle('export:open-dir', () => { const d = aiDir(); fs.mkdirSync(d, { recursive: true }); return require('electron').shell.openPath(d); });
+// D147: 移動の記録（ai-export/track/<試合ID>.json）。MCP の save_track が書き、アプリの「移動」で見て、人が点を直す。地図画像はアプリに同梱（MCP は PNG にしたものを ai-export/maps/ に置く）
+const TRACK_ID_RE = /^[0-9A-Za-z_]{1,120}$/, MAP_KEY_RE = /^(\d|1\d|2[0-4])-(SZ|TC|RM|CB|TW)$/;
+const trackPath = id => { const s = String(id).replace(/[^0-9A-Za-z]/g, '_'); return TRACK_ID_RE.test(s) ? path.join(aiDir(), 'track', `${s}.json`) : null; };
+ipcMain.handle('track:read', (_e, id) => {
+  const f = trackPath(id); if (!f) return { ok: false, reason: 'bad-id' };
+  try { return { ok: true, track: JSON.parse(fs.readFileSync(f, 'utf8')) }; } catch (err) { return { ok: false, reason: err.code === 'ENOENT' ? 'none' : String(err.message || err) }; }
+});
+ipcMain.handle('track:write', (_e, id, track) => {
+  const f = trackPath(id); if (!f || !track || !Array.isArray(track.points)) return { ok: false, reason: 'bad-payload' };
+  try { fs.mkdirSync(path.dirname(f), { recursive: true }); writeAtomic(f, JSON.stringify(track)); return { ok: true }; } catch (err) { return { ok: false, reason: String(err.message || err) }; }
+});
+// 地図は全ステージ分をアプリに同梱している（assets/stage-maps の WebP。sendou-ink/assets の planner-maps から作った。ネットには取りに行かない）
+const stageMapsDir = () => (app.isPackaged ? path.join(process.resourcesPath, 'mcp', 'stage-maps') : path.join(__dirname, '..', 'assets', 'stage-maps'));
+// 通れる床（D147）: 同梱の walk.json・links.json と、手元の直し（ai-export/walk/<鍵>.json）。アプリは web/src/walk.js の buildWalk で重ねる
+let walkBundle;
+function walkDataOf(key) {
+  if (walkBundle === undefined) { try { walkBundle = { walk: JSON.parse(fs.readFileSync(path.join(stageMapsDir(), 'walk.json'), 'utf8')), links: (() => { try { return JSON.parse(fs.readFileSync(path.join(stageMapsDir(), 'links.json'), 'utf8')).links || {}; } catch { return {}; } })() }; } catch { walkBundle = null; } }
+  if (!walkBundle || !walkBundle.walk.maps || !walkBundle.walk.maps[key]) return null;
+  let fixes = []; try { fixes = JSON.parse(fs.readFileSync(path.join(aiDir(), 'walk', `${key}.json`), 'utf8')).fixes || []; } catch { /* 直しはまだ無い */ }
+  return { rle: walkBundle.walk.maps[key], links: walkBundle.links[key] || [], fixes };
+}
+// 記録の確かな点から学んだこと（web/src/learn.js、MCP と同じ）も足す。学べなくても地図は出す
+const learnModPath = name => (app.isPackaged ? path.join(process.resourcesPath, 'mcp', name) : path.join(__dirname, '..', 'web', 'src', name));
+async function walkWithLearned(key) {
+  const wd = walkDataOf(key); if (!wd) return null;
+  try {
+    const W = await import(pathToFileURL(learnModPath('walk.js')).href), L = await import(pathToFileURL(learnModPath('learn.js')).href);
+    const dir = path.join(aiDir(), 'track'), tracks = [];
+    for (const f of (fs.existsSync(dir) ? fs.readdirSync(dir) : [])) { if (!f.endsWith('.json')) continue; try { const tr = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); if (tr.stage_key === key) tracks.push(tr); } catch { /* 飛ばす */ } }
+    const sup = new Set(wd.fixes.filter(f => f.kind === 'suppress' || (String(f.id).startsWith('L-') && f.status === 'removed')).map(f => f.id));
+    const learned = L.learnFromTracks(tracks, W.buildWalk(wd.rle, wd.links, wd.fixes), sup);
+    return { ...wd, fixes: [...wd.fixes, ...learned.fixes], learned: learned.counts };
+  } catch { return wd; }
+}
+ipcMain.handle('track:map', async (_e, key) => {
+  if (!MAP_KEY_RE.test(String(key))) return { ok: false, reason: 'bad-key' };
+  try {
+    const webp = path.join(stageMapsDir(), `${key}-MINI.webp`);
+    if (fs.existsSync(webp)) return { ok: true, dataUrl: 'data:image/webp;base64,' + fs.readFileSync(webp).toString('base64'), walk: await walkWithLearned(key) };
+    const png = path.join(aiDir(), 'maps', `${key}-MINI.png`); // 同梱が無いときだけ、MCP が作った PNG を使う
+    if (fs.existsSync(png)) return { ok: true, dataUrl: 'data:image/png;base64,' + fs.readFileSync(png).toString('base64') };
+    return { ok: false, reason: 'no-map' };
+  } catch (err) { return { ok: false, reason: String(err.message || err) }; }
+});
 ipcMain.handle('desktop:window', (_e, cmd) => { if (!win) return null; if (cmd === 'hide') win.hide(); else if (cmd === 'minimize') win.minimize(); else if (cmd === 'show') win.show(); else if (cmd === 'restore') win.restore(); return { visible: win.isVisible(), minimized: win.isMinimized() }; });
 
 // ---- 自動アップデート（b21）。パッケージ版（インストーラー）だけ動く。録画中は確認・通知・再起動をしない ----
